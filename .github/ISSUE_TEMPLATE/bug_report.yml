@@ -1,0 +1,20 @@
+name: Bug report
+description: Report a reproducible problem in data, flow, rendering or interaction.
+body:
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: Expected and actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps and configuration
+      description: Use relative paths and small synthetic fixtures. Do not attach raw research data or credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Python, OS, package versions and GPU driver

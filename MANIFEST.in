@@ -1,0 +1,11 @@
+include README.md CONTRIBUTING.md pyproject.toml
+recursive-include src/ulmvis *.py *.json
+recursive-include configs/ulmvis *.json
+recursive-include requirements *.lock
+recursive-include tests_modular *.py
+prune src/ulm_viz
+prune experiments
+prune cache
+prune outputs
+prune .venv
+global-exclude *.pyc *.npz *.npy *.mat *.zip *.mp4

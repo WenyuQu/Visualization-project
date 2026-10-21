@@ -1,0 +1,11 @@
+# Licensing and publication decisions
+
+**Software publication is pending.** No MIT, GPL or other project-wide software licence has been selected. The local workspace had no Git history or complete contributor/ownership record at the start of D9-P. Existing Python implementations were extracted with their original copies retained; third-party Python package source was not vendored. The downloaded MATLAB script was not executed, translated or included in the developer package.
+
+Before publishing, the project owner must confirm contributor permissions, applicable university/supervisor requirements, provenance of all existing source and the intended software licence. These are release blockers, not blockers for local engineering validation. A private team repository is the suggested initial destination once collaboration access is authorized. Do not label this project open source until those decisions are made.
+
+The dataset is separate: the official [Zenodo record](https://zenodo.org/records/10204813) / [API metadata](https://zenodo.org/api/records/10204813) identifies **CC BY 4.0**. See the dataset guide for the six authors, DOI, version and expected structure. Raw data, original MATLAB, original example PNG and downloaded archives are excluded. Derived README screenshots, when included, are attributed explicitly in `docs/assets/ATTRIBUTION.md` and do not imply a licence for the software.
+
+Installed dependency metadata was audited in the validated environment. PyVista reports MIT, VTK BSD, NumPy a composite BSD-3-Clause/0BSD/MIT/Zlib/CC0 expression, Pillow MIT-CMU, and PySide6 Essentials reports LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only plus Qt commercial licence material. SciPy's installed metadata includes its copyright text; inspect its bundled notices for the complete licence. The Python ImageIO-FFmpeg wrapper's BSD licence does not alone determine the bundled FFmpeg executable's build/licence conditions.
+
+Dependencies are declared and installed separately, not copied into this source handoff. A future Windows binary build requires its own complete binary/third-party notices audit, including Qt and FFmpeg. This phase supplies a developer package and runnable CLI/Viewer; it does not redistribute a Windows EXE.

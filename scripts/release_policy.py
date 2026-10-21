@@ -1,0 +1,28 @@
+"""Explicit source handoff policy shared by audit, packaging and CI checks."""
+from pathlib import Path
+
+ROOT_FILES={"README.md","CONTRIBUTING.md","pyproject.toml",".gitignore","MANIFEST.in"}
+TREES=("src/ulmvis/","configs/ulmvis/","tests_modular/",".github/","requirements/")
+DOCS={"architecture.md","developer_guide.md","dataset_guide.md","rendering_guide.md","scientific_scope.md",
+      "licensing.md","codebase_inventory.md","codebase_inventory.json","legacy_experiments.md","regression_results.md",
+      "github_handoff.md","github_file_audit.md","assets/ATTRIBUTION.md","assets/stable_global.png","assets/stable_closeup.png"}
+# 中文说明：仅加入可共享的 macOS 文档；机器路径、日志及媒体仍由原排除规则保留在本地。
+DOCS.update({"macos_guide.md", "macos_validation.md"})
+SCRIPTS={"audit_release.py","check_package.py","release_policy.py","validate_modular_gui.py","validate_modular_regression.py"}
+DENIED_SUFFIXES={".pyc",".pyo",".npz",".npy",".mat",".zip",".mp4",".h5",".hdf5",".vtu",".vtp",".log",".crdownload",".pem",".key",".pfx"}
+
+
+def candidate(relative:str)->bool:
+    p=Path(relative)
+    if p.suffix.lower() in DENIED_SUFFIXES or "__pycache__" in p.parts or any(part.endswith(".egg-info") for part in p.parts):return False
+    if relative in ROOT_FILES:return True
+    if relative.startswith(TREES):return True
+    if relative.startswith("docs/") and relative[5:] in DOCS:return True
+    return relative.startswith("scripts/") and relative[8:] in SCRIPTS
+
+
+def candidates(root:Path)->list[Path]:
+    paths=[root/name for name in ROOT_FILES if (root/name).is_file()]
+    for tree in ("src/ulmvis","configs/ulmvis","tests_modular",".github","requirements","docs","scripts"):
+        paths.extend(p for p in (root/tree).rglob("*") if p.is_file() and candidate(p.relative_to(root).as_posix()))
+    return sorted(set(paths))

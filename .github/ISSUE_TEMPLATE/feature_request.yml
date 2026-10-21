@@ -1,0 +1,17 @@
+name: Feature proposal
+description: Propose a concrete module change.
+body:
+  - type: textarea
+    id: purpose
+    attributes:
+      label: User need and proposed behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: contract
+    attributes:
+      label: Affected interfaces and scientific/display semantics
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Acceptance evidence and regression plan
