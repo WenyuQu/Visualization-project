@@ -14,6 +14,10 @@
 !/configs/ulmvis/
 !/requirements/
 !/tests_modular/
+!/requirements/
+!/tests_modular/
+!/web/
+!/scripts/
 !/scripts/
 /scripts/*
 !/scripts/audit_release.py
