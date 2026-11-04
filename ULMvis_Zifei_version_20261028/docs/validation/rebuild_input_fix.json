@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "source_worker_used": true,
+  "external_MAT_folder": true,
+  "rebuild_button_triggers_worker": true,
+  "changed_parameters_applied": true,
+  "successful_model_switch": true,
+  "invalid_parameters_visible": true
+}

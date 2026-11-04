@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "core_tests": 4,
+  "first_build_without_old_assets": true,
+  "initial_model_activation": true,
+  "data": "synthetic MAT only",
+  "fresh_pip_install_tested": false,
+  "full_user_dataset_recomputed": false
+}

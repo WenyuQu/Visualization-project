@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ulmvis"
+version = "0.2.0"
+description = "ULMvis full-space vessel reconstruction with editable parameters"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = ["numpy", "scipy", "scikit-image"]
+
+[project.optional-dependencies]
+viewer = ["pyvista", "vtk", "PySide6-Essentials", "pyvistaqt", "QtPy", "pillow", "imageio", "imageio-ffmpeg", "packaging"]
+
+[project.scripts]
+ulm-preprocess = "ulmvis.app.cli:preprocess_main"
+ulm-analyse = "ulmvis.app.cli:analyse_main"
+ulm-flow = "ulmvis.app.cli:flow_main"
+ulm-viewer = "ulmvis.app.cli:viewer_main"
+ulm-export = "ulmvis.app.cli:export_main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["ulmvis*"]
+
+[tool.setuptools.package-data]
+"ulmvis.presets" = ["*.json"]

@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "exact_xyz": true,
+  "duplicate_points_preserved": true,
+  "no_interpolation": true,
+  "finite_xyz_with_invalid_time_preserved": true,
+  "exclusive_raw_mode": true,
+  "restore_surface": true,
+  "point_size": true,
+  "missing_files_preserve_display": true,
+  "cancel_preserves_display": true
+}

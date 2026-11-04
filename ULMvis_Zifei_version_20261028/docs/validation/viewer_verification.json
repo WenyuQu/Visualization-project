@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "actual_Qt_widget_loaded": true,
+  "layer_toggles": true,
+  "opacity": true,
+  "camera": true,
+  "screenshot": true,
+  "display_test": "native Windows Qt and VTK rendering"
+}

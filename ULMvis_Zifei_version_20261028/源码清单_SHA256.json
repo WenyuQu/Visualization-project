@@ -1,0 +1,524 @@
+{
+  "files": [
+    {
+      "path": ".gitignore",
+      "bytes": 97,
+      "sha256": "7f71ac93a92a42c3a72c4723694be3d359487bc8f7b3470d701e0a494ff4f6f6"
+    },
+    {
+      "path": "启动全部显示版.cmd",
+      "bytes": 344,
+      "sha256": "907257ee24bf220c971185b93b38a46e41e4227b02990cd089bdc07f8e30aad9"
+    },
+    {
+      "path": "验证结果_中文.md",
+      "bytes": 1118,
+      "sha256": "8ef69776c4b8025c847903aa00b850d17682d74789fe22941babdf30bd0880fe"
+    },
+    {
+      "path": "bootstrap.py",
+      "bytes": 301,
+      "sha256": "091d4a54ad32f80b2d4134919cf3a63ce50be77d5fe8108270fe818b066436a6"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "bytes": 259,
+      "sha256": "1284fb058d0d265185a1be343df3a35e3ce5cf2a8a2ae171b445df96af7be576"
+    },
+    {
+      "path": "desktop_config.json",
+      "bytes": 11430,
+      "sha256": "25c2de7ecb7c31d57f63b7b4eed9db6d3e0c928440a58bd64caed873b017c4a9"
+    },
+    {
+      "path": "full_space_core.py",
+      "bytes": 6220,
+      "sha256": "b29ad31ef973cf096f782739de2fba7f214c4a7f7b1cda46792dd5a86a8c4ae5"
+    },
+    {
+      "path": "launch.py",
+      "bytes": 807,
+      "sha256": "b760e16ff8733326e606235dd743b5f4abc67971a5cd8f4f0c5b8e9c6fa37b6b"
+    },
+    {
+      "path": "MANIFEST.in",
+      "bytes": 255,
+      "sha256": "f4d02e466970c6881aca154cfa8d9f85ccfd8ecba1aec598a8c4adb798bca1c3"
+    },
+    {
+      "path": "prepare_original.py",
+      "bytes": 1967,
+      "sha256": "b40b3413a90f2e1f0eecf8fe7d83dfe05942efdf1b9c2b2b915b1b93cb9073bc"
+    },
+    {
+      "path": "pyproject.toml",
+      "bytes": 867,
+      "sha256": "ea6578edde91ce652bcc97525329d493f0fd1b50c524e4cba7f5ea336b9548a9"
+    },
+    {
+      "path": "README_先读我_中文.md",
+      "bytes": 4861,
+      "sha256": "f443dd6df4402e79391d8d723911319ab47d13ca96030540dc486e736bb2ffd5"
+    },
+    {
+      "path": "README.md",
+      "bytes": 235,
+      "sha256": "c1f04ad5958333859031d8c9eb4233e9c2c940cc738060cafd13d6dc1775fffd"
+    },
+    {
+      "path": "rebuild_full_space.py",
+      "bytes": 14663,
+      "sha256": "811e63ed328ed471c44bdf72f9eae3885ec4b3834e3ee33c8ce6fa794f5bbdec"
+    },
+    {
+      "path": "configs/ulmvis/desktop.json",
+      "bytes": 11430,
+      "sha256": "25c2de7ecb7c31d57f63b7b4eed9db6d3e0c928440a58bd64caed873b017c4a9"
+    },
+    {
+      "path": "configs/ulmvis/reconstruction_defaults.json",
+      "bytes": 361,
+      "sha256": "2aebf8e4beb5af713c1d839f6e66a559f8778cb6181042e1ea707b687c7801e5"
+    },
+    {
+      "path": "configs/ulmvis/reconstruction_parameters.json",
+      "bytes": 303,
+      "sha256": "3d60a570aa4c456081943e1e977d805037f681ae94d735ae4fa937cac8d75ec1"
+    },
+    {
+      "path": "docs/architecture.md",
+      "bytes": 1396,
+      "sha256": "35e25e797ddb1541208a070e954eae8641aa0cc98190122d5d95172e0390aaf2"
+    },
+    {
+      "path": "docs/parameters.md",
+      "bytes": 943,
+      "sha256": "54b9b00eb5365d92e65ffcb7d71576f441faef0378ec44e0052c1ae8ecbb24a5"
+    },
+    {
+      "path": "docs/raw_points.md",
+      "bytes": 1735,
+      "sha256": "2bcefe655ceab1efb0fe5a3e4faaad27fe17d84e270cc2b83573d8218892f541"
+    },
+    {
+      "path": "docs/source_changes.md",
+      "bytes": 1639,
+      "sha256": "3aafa7561377ef09d43274cee6a013f9b4f3e828d166be929ccfdbdc8ce8c438"
+    },
+    {
+      "path": "docs/source_provenance.json",
+      "bytes": 17489,
+      "sha256": "e834b55fc9e87024c77aa6e4d8048b7ea8b846d4593db3a64a58633cf34bdb02"
+    },
+    {
+      "path": "docs/validation/basic_parameter_tests.json",
+      "bytes": 316,
+      "sha256": "4b272d90a992c2fdace95ddfd9c402f34d0ac75f112f7b2b9381006560cd061b"
+    },
+    {
+      "path": "docs/validation/full_space_summary.json",
+      "bytes": 1473,
+      "sha256": "c0efd218a024fef7eabd9332a63f0b1d354f2f7449036be001133d680e1fcf35"
+    },
+    {
+      "path": "docs/validation/raw_points_feature_tests.json",
+      "bytes": 325,
+      "sha256": "8e49f12633b32274f8728cc1e04fe02a2d88c50e2d02b228b1aad02dbaa215c9"
+    },
+    {
+      "path": "docs/validation/rebuild_input_fix.json",
+      "bytes": 242,
+      "sha256": "2b88e35398db9a7ba0a7537b385807b9913f2d85ab58c42e319380e7242314d3"
+    },
+    {
+      "path": "docs/validation/source_package_checks.json",
+      "bytes": 235,
+      "sha256": "98cfc2303418e5e3904b7f6ea788bacbc1eeba8e52666f5a1c239758ef139182"
+    },
+    {
+      "path": "docs/validation/viewer_verification.json",
+      "bytes": 204,
+      "sha256": "d30b79448134b9bf7b27fc55e92ddc394cabf17d3349b90659066e6340b530f5"
+    },
+    {
+      "path": "requirements/base.txt",
+      "bytes": 28,
+      "sha256": "59104f79eb2435ad22a9454e98888e9578daa48311fc863482fff7ab038adc11"
+    },
+    {
+      "path": "requirements/viewer.txt",
+      "bytes": 108,
+      "sha256": "22487bc3a43b71f6c89d9a28a2af098b101323df1d3fcaeb9a6306613fb2098c"
+    },
+    {
+      "path": "requirements/windows-py312-observed.lock",
+      "bytes": 899,
+      "sha256": "ca02c42d5fe552da0123415439de43c81c2242b6d068e467b21b0ee1e6a9de40"
+    },
+    {
+      "path": "scripts/activate_model.py",
+      "bytes": 883,
+      "sha256": "136456ac8d735ffc4edf5c463fd49369c359450c56eee4fa6904d63edefc8616"
+    },
+    {
+      "path": "scripts/check_source.py",
+      "bytes": 758,
+      "sha256": "8606b4c717f4b76dd2f9ff1e3c87bdf9db27708a7da241c387dd413579359e11"
+    },
+    {
+      "path": "scripts/launch_local_viewer.py",
+      "bytes": 1719,
+      "sha256": "2b1d89a9a1eaa96f4afa431815a6daabbfa315d77dd09156feeb0483e956bc17"
+    },
+    {
+      "path": "scripts/portable_reference/Check_Package.cmd",
+      "bytes": 73,
+      "sha256": "604a6c33986edfd1a7845f987b354e1eff2ed9c05f8fee5d6094f97f6443a1dc"
+    },
+    {
+      "path": "scripts/portable_reference/check_portable.py",
+      "bytes": 2700,
+      "sha256": "9c121887e1eb71a6599c5ce837a5c411840b671f9fd6b2c9b923e4e42daae697"
+    },
+    {
+      "path": "scripts/portable_reference/install_full_space.py",
+      "bytes": 3361,
+      "sha256": "2bc309cd7db8ff09a72d3e7e6a25076bc49a6d3b759929048ee0a5f523e140ac"
+    },
+    {
+      "path": "scripts/portable_reference/Start_ULMvis.cmd",
+      "bytes": 118,
+      "sha256": "29e63ee57c172f7f2a2b2116697e389e3a83ff49ead8a6523063a5fce8c29a3c"
+    },
+    {
+      "path": "scripts/portable_reference/test_reconstruction_basic.py",
+      "bytes": 5606,
+      "sha256": "172a500cbeddf40fc9ece063b4feff7c4807463be3bb80872dcc48b8588c07bd"
+    },
+    {
+      "path": "scripts/portable_reference/verify_full_space.py",
+      "bytes": 1875,
+      "sha256": "6dab894cedf8cb4800af9b3c81d1459b54a1793748feb78d97abfc9606d36828"
+    },
+    {
+      "path": "src/ulmvis/__init__.py",
+      "bytes": 143,
+      "sha256": "afda2c8656ec5d82ccdc8f7d9eb2631d4ef736f93d671d04b37de41be8176863"
+    },
+    {
+      "path": "src/ulmvis/__main__.py",
+      "bytes": 457,
+      "sha256": "2e299d259e352f7cdd3207dd1d029b24fee89f631133cb42c4a379c7b32e9525"
+    },
+    {
+      "path": "src/ulmvis/analysis/__init__.py",
+      "bytes": 85,
+      "sha256": "2e9b9bca74f1a37b9b980a6c8e954b4200d50ab8eacf73480f22922f51eca076"
+    },
+    {
+      "path": "src/ulmvis/analysis/prepare.py",
+      "bytes": 1966,
+      "sha256": "e5dc39e28826ec508731d08f5aacad9f37c39eadb2b4d565eccd90aea5f590c0"
+    },
+    {
+      "path": "src/ulmvis/analysis/segments.py",
+      "bytes": 3423,
+      "sha256": "40a1e56b99ccd6c585681248fb113b87cc5f23ce03ee984d1841720555265610"
+    },
+    {
+      "path": "src/ulmvis/analysis/statistics.py",
+      "bytes": 2059,
+      "sha256": "184ea517e969169efca00d8fea946981338783cdb97641820ab6834ca7664bc5"
+    },
+    {
+      "path": "src/ulmvis/analysis/support.py",
+      "bytes": 5388,
+      "sha256": "2d073ab68405c7126bba2e266a86fd101e7f6b99530649dbd2fa358e84225055"
+    },
+    {
+      "path": "src/ulmvis/app/__init__.py",
+      "bytes": 80,
+      "sha256": "501788315c23c70d3a9422743308fcdd75083b59af0a540ce3089f271e30710c"
+    },
+    {
+      "path": "src/ulmvis/app/cli.py",
+      "bytes": 7991,
+      "sha256": "3177942172604df938e16b0c183b91753607cb6b11f2892141b110e60e400203"
+    },
+    {
+      "path": "src/ulmvis/app/config.py",
+      "bytes": 8020,
+      "sha256": "86308aa04e8d7947198ff30d268ce14083f62b241e052be04958f235ce62cb22"
+    },
+    {
+      "path": "src/ulmvis/app/frame_loader.py",
+      "bytes": 3119,
+      "sha256": "066d7b4df3606c2b55b28dd86321c371d47ec184618f1ac0f0e755afaa200302"
+    },
+    {
+      "path": "src/ulmvis/app/playback_window.py",
+      "bytes": 12890,
+      "sha256": "11d2792004afe6cc59f5e89b99d7f97b69d34f26622a56d46b820a3de346771d"
+    },
+    {
+      "path": "src/ulmvis/app/playback.py",
+      "bytes": 10529,
+      "sha256": "bca6eb6a412e17bc8ba25f6765329e7a07c79e7729847ef09cb939fe7e22e6aa"
+    },
+    {
+      "path": "src/ulmvis/app/raw_points.py",
+      "bytes": 12042,
+      "sha256": "995ada70a183af63d9cca0418d4485fa571fc9d2a9c60620bd28da08c39f7795"
+    },
+    {
+      "path": "src/ulmvis/app/reconstruction_view.py",
+      "bytes": 19185,
+      "sha256": "4e35773405ab865e4fd58330c8afc59e96e5aa99491e53ccbbf32b6dc614ee4b"
+    },
+    {
+      "path": "src/ulmvis/app/viewer.py",
+      "bytes": 13814,
+      "sha256": "8f1b8f165baa654fd9fbbf0a636458baf9652934b38e1230639010b0a1703ab4"
+    },
+    {
+      "path": "src/ulmvis/app/workflows.py",
+      "bytes": 6234,
+      "sha256": "3383d4bb865074cfa1c8e795c887d21e2f2b89b35d83e3556a89156c7f3273be"
+    },
+    {
+      "path": "src/ulmvis/common/__init__.py",
+      "bytes": 83,
+      "sha256": "b3aa198d55e144968490ac363fa4b615bc7db99e11ed3bba56f53995b1888c93"
+    },
+    {
+      "path": "src/ulmvis/common/io.py",
+      "bytes": 2311,
+      "sha256": "1584ac6d18250819501c61bdc2f0d61003c528bee8c970389fcf424beb75c0d1"
+    },
+    {
+      "path": "src/ulmvis/data/__init__.py",
+      "bytes": 81,
+      "sha256": "b8f9313a2ffdfcad57c18b8cc77f6d9e442559e068a396035f645a999f3f851f"
+    },
+    {
+      "path": "src/ulmvis/data/dataset.py",
+      "bytes": 3680,
+      "sha256": "9c130cd2a9c27c8d59e7aab37780e763904715260e080dfb88ab1cdba338c8bf"
+    },
+    {
+      "path": "src/ulmvis/data/discovery.py",
+      "bytes": 2757,
+      "sha256": "b07b9c4d08bfd1cceffa961ba35c61ca652fa05cdebf235e84ce728a9b4cb2fb"
+    },
+    {
+      "path": "src/ulmvis/data/display_cache.py",
+      "bytes": 5868,
+      "sha256": "75f260be7beb5a7d7b8c6c8123619bafde161f4ac4140fdef5b6557399596693"
+    },
+    {
+      "path": "src/ulmvis/data/display.py",
+      "bytes": 1161,
+      "sha256": "88d93a5b613f46def816c38a249c997ce821dad4a13cba451cca06b642b6bf1a"
+    },
+    {
+      "path": "src/ulmvis/data/mat_format.py",
+      "bytes": 2447,
+      "sha256": "291f1126bbd84928ffaf9a875997d4f1a48f5a54aeae0de13f6fca743c73ada5"
+    },
+    {
+      "path": "src/ulmvis/data/mat_reader.py",
+      "bytes": 5032,
+      "sha256": "e8e0d977b95fdc65dcea3462f7b9ce04f14243822dd4b035d376239c66ebd43f"
+    },
+    {
+      "path": "src/ulmvis/data/materialize.py",
+      "bytes": 3600,
+      "sha256": "51b8afeb8e7c337097420e9738b3f3d4c21bea097e735a8b5f38540ba1a28631"
+    },
+    {
+      "path": "src/ulmvis/data/models.py",
+      "bytes": 2740,
+      "sha256": "d497ea2f7f72bdeff90a80c75c7f7792d2821bd8c13540818a8f1f63869482c5"
+    },
+    {
+      "path": "src/ulmvis/data/normalize.py",
+      "bytes": 1699,
+      "sha256": "c99a173e6d9714495c0fd85599bbdc321761bec6988be2e7ece30e6fb8f244f1"
+    },
+    {
+      "path": "src/ulmvis/data/preprocess.py",
+      "bytes": 2639,
+      "sha256": "a431ff7ddbcb8feb1f5e0b1c0074e406ff3912eed468c3429b0f92f2c65cd21d"
+    },
+    {
+      "path": "src/ulmvis/data/quality.py",
+      "bytes": 2591,
+      "sha256": "caf617c62801836ca6bdbb5d5733ac39c5a6fdaaaa6f84027ee41c4d80c76c5d"
+    },
+    {
+      "path": "src/ulmvis/data/scene_assets.py",
+      "bytes": 3804,
+      "sha256": "5d6ce38ad0de383568e3643ee573bc324bf1f92fb77ac8d4e93502f8ea2e1e2b"
+    },
+    {
+      "path": "src/ulmvis/export/__init__.py",
+      "bytes": 83,
+      "sha256": "467033a7e9895153a7338267252430ed9023a08f705f0c09955e8e8c3cec411f"
+    },
+    {
+      "path": "src/ulmvis/export/media.py",
+      "bytes": 4228,
+      "sha256": "c1a439b65706ec34c54d2cd43ca5bbfdb96c1b0e5973bbebfddfc9242da88b45"
+    },
+    {
+      "path": "src/ulmvis/export/overlay.py",
+      "bytes": 1911,
+      "sha256": "ec62d25e203007382746e5cc4f96bb60644bdcf54c30ae70ef94e11366191a23"
+    },
+    {
+      "path": "src/ulmvis/flow/__init__.py",
+      "bytes": 81,
+      "sha256": "c2548d8a465db5932dd09ca4d852dd3bf07fd4956ed56bfaad6bea71e20ae045"
+    },
+    {
+      "path": "src/ulmvis/flow/build_paths.py",
+      "bytes": 4108,
+      "sha256": "0ed2f41043249265892ce83dd80e92b62959f27c505f9b8d493472def7c39f7b"
+    },
+    {
+      "path": "src/ulmvis/flow/paths.py",
+      "bytes": 6887,
+      "sha256": "42e469eadd1045565320baf3601bcf4b1366b25cc15ffbddf9731afe64119fec"
+    },
+    {
+      "path": "src/ulmvis/flow/selection.py",
+      "bytes": 2326,
+      "sha256": "6fc55d25b83e09e47cf82531887275dec89851e6c6467317bf26b97666ef5e30"
+    },
+    {
+      "path": "src/ulmvis/flow/simulation.py",
+      "bytes": 4224,
+      "sha256": "c09b6a31b97f79fedee92d61f4317f7bcedb2947857f91559e1fa464d151552d"
+    },
+    {
+      "path": "src/ulmvis/presets/__init__.py",
+      "bytes": 84,
+      "sha256": "62e6c2fe41ffab8a5e8d651a6e526030ce023a361cc23f35209f385f0ec7e1f7"
+    },
+    {
+      "path": "src/ulmvis/presets/depth.json",
+      "bytes": 11445,
+      "sha256": "892944e80639dd33d1723e208f8a5b4ef474974f20a7713705c8054237105624"
+    },
+    {
+      "path": "src/ulmvis/presets/export.json",
+      "bytes": 11447,
+      "sha256": "9e22c3b30e6007a04f37271f5f82f6f084c3a7b6e39e85833d5236e898ecaf0e"
+    },
+    {
+      "path": "src/ulmvis/presets/flow.json",
+      "bytes": 11445,
+      "sha256": "42f7cfdabb2aaae849a97946dbc0b6609d87acaac48e6423e9302c14de418eea"
+    },
+    {
+      "path": "src/ulmvis/presets/presentation.json",
+      "bytes": 11454,
+      "sha256": "a48117619c31ebec7123acc89231f2b8ef70a203366bd681c26962fc243c6b35"
+    },
+    {
+      "path": "src/ulmvis/presets/scientific.json",
+      "bytes": 11451,
+      "sha256": "3fb3412e8268117d009633a89ba418f2dda8504b545b20463bc6a0513e55e4d6"
+    },
+    {
+      "path": "src/ulmvis/presets/stable.json",
+      "bytes": 11447,
+      "sha256": "0cd3b696d341c2631f24a515071f4e651777f44f775efea0d59362ec6a06c78a"
+    },
+    {
+      "path": "src/ulmvis/rendering/__init__.py",
+      "bytes": 86,
+      "sha256": "2f6f89eca787e24b88093736bf49a230ad82a47c11e204a3dcce14c6afa6180d"
+    },
+    {
+      "path": "src/ulmvis/rendering/batch.py",
+      "bytes": 3674,
+      "sha256": "bbd3562034ccc2d3913dc058a68a23835132354f1c374a362e569361cffa721c"
+    },
+    {
+      "path": "src/ulmvis/rendering/camera.py",
+      "bytes": 4314,
+      "sha256": "7a95b8ea47390e57d636175bd21af17510c52a6f0649b592bdb86e19494370e4"
+    },
+    {
+      "path": "src/ulmvis/rendering/color_scale.py",
+      "bytes": 3974,
+      "sha256": "1b6656a88f0920a980cbd8874418d755899ddf4849484798068c4290fe441c99"
+    },
+    {
+      "path": "src/ulmvis/rendering/colors.py",
+      "bytes": 2127,
+      "sha256": "e5ffd708f7393a468d630f0e0b67753889c933dc28e85e6023de9a24aaf77980"
+    },
+    {
+      "path": "src/ulmvis/rendering/layers.py",
+      "bytes": 10078,
+      "sha256": "e54d93611c8275bed109c9f480e7b3c5e0b93d75fe28d9cf8766e68cba88f5a5"
+    },
+    {
+      "path": "src/ulmvis/rendering/orientation.py",
+      "bytes": 3891,
+      "sha256": "47035b8a8050ffd7d46b9e45f60bbafc8a17cb3bd29b267e5270b865265def53"
+    },
+    {
+      "path": "src/ulmvis/rendering/plotter.py",
+      "bytes": 859,
+      "sha256": "bcf493880e64678dcd298948d52982f1310cf28a09dd66455f7222779b60450c"
+    },
+    {
+      "path": "src/ulmvis/rendering/point_actor.py",
+      "bytes": 4206,
+      "sha256": "f7f08c98f7e1f4aac7b77d1542d9227de1491f7fb42b8359905a175ace2b0fb3"
+    },
+    {
+      "path": "src/ulmvis/rendering/scene.py",
+      "bytes": 6079,
+      "sha256": "c1f55e21cfed57b99801ea748a30ee6e5338f6ab9c6b643416e42905b261154f"
+    },
+    {
+      "path": "src/ulmvis/rendering/sphere_mapper.py",
+      "bytes": 1868,
+      "sha256": "fc0559edb98beff383255dca19c8b0c57375fa92d8096dd26c28cad77167b490"
+    },
+    {
+      "path": "src/ulmvis/spatial/__init__.py",
+      "bytes": 84,
+      "sha256": "4a07b0bf04f9721b61cd1b8ae34b6beca527ed1790bdaf1f7c5f5099355bfe8e"
+    },
+    {
+      "path": "src/ulmvis/spatial/controller.py",
+      "bytes": 5168,
+      "sha256": "d3896c98b037b11f3658ee38897b041b47576e4398dfdf4c25c16237efac9b81"
+    },
+    {
+      "path": "src/ulmvis/spatial/depth.py",
+      "bytes": 3030,
+      "sha256": "c0b0b5a747958c2e5169e621715ac5efd27a1e601956a117f94171969724e80f"
+    },
+    {
+      "path": "src/ulmvis/spatial/geometry.py",
+      "bytes": 2310,
+      "sha256": "bd51d947e5b03f9e4d5e4658e9b8e40ed6f5d6a8bed725999c4e0752cc2c0100"
+    },
+    {
+      "path": "tests_modular/test_raw_points.py",
+      "bytes": 1902,
+      "sha256": "3829543916143a3945deab5ce55bae93ad9a99c317fb0523bfbb30bbce932d87"
+    },
+    {
+      "path": "tests_modular/test_reconstruction_core.py",
+      "bytes": 1427,
+      "sha256": "82bc987e2c33f1ab919b9da2c9d2fe0552e016e57f900f30572dbdae2f5b3272"
+    }
+  ]
+}

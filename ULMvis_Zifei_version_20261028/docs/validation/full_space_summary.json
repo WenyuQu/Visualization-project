@@ -1,0 +1,59 @@
+{
+  "method": "All MAT tracks; per-track unique voxel votes; Gaussian; seeded 26-connected hysteresis; Lee skeleton; marching cubes",
+  "scope": "Full spatial bounds of all finite source trajectories; no ROI cropping",
+  "source_files": 15,
+  "grid": {
+    "origin_mm": [
+      -4.94,
+      -5.32,
+      3.92
+    ],
+    "shape_xyz": [
+      494,
+      534,
+      562
+    ],
+    "spacing_mm": 0.02,
+    "array_order": "XYZ / C",
+    "vtk_point_origin_mm": [
+      -4.930000000000001,
+      -5.3100000000000005,
+      3.9299999999999997
+    ]
+  },
+  "metrics": {
+    "components": 85,
+    "mask_voxels": 5610538,
+    "strong_voxels": 225015,
+    "mesh_vertices": 3649441,
+    "mesh_triangles": 7302646,
+    "mesh_bounds_xyz_mm": [
+      [
+        -4.760000228881836,
+        4.739999771118164
+      ],
+      [
+        -5.159999847412109,
+        5.199999809265137
+      ],
+      [
+        4.119999885559082,
+        15.0
+      ]
+    ],
+    "volume_mm3": 44.88430400000001,
+    "skeleton_voxels": 104728,
+    "track_voxel_votes": 55764384,
+    "display_sample_tracks": 300
+  },
+  "track_count": 1127682,
+  "point_count": 111995217,
+  "validation": {
+    "all_source_files_processed": true,
+    "no_track_or_point_sampling_for_reconstruction": true,
+    "all_track_voxels_in_grid": true,
+    "finite_mesh_and_valid_faces": true,
+    "mask_clear_of_grid_boundary": true,
+    "surface_extends_outside_old_roi": true
+  }
+}

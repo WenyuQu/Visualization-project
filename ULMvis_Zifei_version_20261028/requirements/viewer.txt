@@ -1,0 +1,10 @@
+-r base.txt
+pyvista
+vtk
+PySide6-Essentials
+pyvistaqt
+QtPy
+pillow
+imageio
+imageio-ffmpeg
+packaging

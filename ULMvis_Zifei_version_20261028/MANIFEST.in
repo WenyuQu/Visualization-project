@@ -1,0 +1,7 @@
+recursive-include src/ulmvis/presets *.json
+recursive-include configs *.json
+recursive-include requirements *.txt *.lock
+recursive-include docs *.md *.json
+include *.py *.md
+recursive-include scripts *.py *.cmd
+recursive-include tests_modular *.py

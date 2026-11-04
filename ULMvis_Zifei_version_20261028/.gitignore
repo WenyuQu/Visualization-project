@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+runtime/
+dependencies/
+tracks/
+outputs/
+assets/
+cache/
+*.log

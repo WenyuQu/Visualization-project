@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "real_MAT_to_mesh": true,
+  "parameter_validation": true,
+  "changed_threshold_used": true,
+  "cached_votes_reused": true,
+  "time_and_distance_parameters_effective": true,
+  "failed_job_preserves_model": true,
+  "cancel_preserves_model": true,
+  "restart_loads_active_result": true
+}
