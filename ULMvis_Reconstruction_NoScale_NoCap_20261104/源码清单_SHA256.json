@@ -1,0 +1,140 @@
+{
+  "说明": "包含所有交付文件的 SHA256；清单自身不递归记录。",
+  "files": [
+    {
+      "path": ".gitignore",
+      "size_bytes": 150,
+      "sha256": "5368c914a0474f30add63b487bbf56011feefabc933372c4ae55b2c7f6786d5d"
+    },
+    {
+      "path": "README_中文.md",
+      "size_bytes": 7547,
+      "sha256": "41fe954cf5f56c33f5c24419dd7c695d05653cc90506a4e95672413b63e36aef"
+    },
+    {
+      "path": "configs/ulmvis/reconstruction_defaults.json",
+      "size_bytes": 361,
+      "sha256": "2aebf8e4beb5af713c1d839f6e66a559f8778cb6181042e1ea707b687c7801e5"
+    },
+    {
+      "path": "continuous_core.py",
+      "size_bytes": 6158,
+      "sha256": "f247dbc65678b6b357bbb9f2a890cc5ab3ac80b609c93ffebe9867ea548e02f8"
+    },
+    {
+      "path": "full_space_core.py",
+      "size_bytes": 6335,
+      "sha256": "fee697f5992e97834a6d69b48422fbd43e58d0cc6bf9d34f1a309f0ad345dba4"
+    },
+    {
+      "path": "rebuild_continuous.py",
+      "size_bytes": 10851,
+      "sha256": "eba48c6936c65ec492133424a6551f07f410f8a12993f33f329a74500cbfebef"
+    },
+    {
+      "path": "rebuild_full_space.py",
+      "size_bytes": 14446,
+      "sha256": "f175dfeb503654861dcb3b98b02e829239cdd2f714d0f1e24f2e8c92ac199dcd"
+    },
+    {
+      "path": "rebuild_tubular.py",
+      "size_bytes": 9307,
+      "sha256": "d969e37947583f2ebf759a2dc3d37fd380d54fc4883a4bbcbc7def9b72d03ed9"
+    },
+    {
+      "path": "reference_run/export_rebuild_report.json",
+      "size_bytes": 1137,
+      "sha256": "d5a0439d386fb451b3346cd3336c391478131f5ac15a1798fc06322b883b10d6"
+    },
+    {
+      "path": "reference_run/radius_statistics.json",
+      "size_bytes": 241,
+      "sha256": "a0ae84c6a5621a584fd06b1515249c52479c6babb69640d75353389a8273ac0a"
+    },
+    {
+      "path": "reference_run/tubular_report.json",
+      "size_bytes": 1080,
+      "sha256": "5217edee0ec8d6e80feddd96c11ee938b95a3c497b9725dcd01aa5f105e43951"
+    },
+    {
+      "path": "requirements-verified.txt",
+      "size_bytes": 288,
+      "sha256": "44b66412c33b7bb43d1c80b3b130bf1f2c7e984f9f13a5cd341234d4a5722aa5"
+    },
+    {
+      "path": "requirements.txt",
+      "size_bytes": 125,
+      "sha256": "c0daebd45219c36976a3900a94478ee6df9ff3edf19c0907200df034993f1bda"
+    },
+    {
+      "path": "run_reconstruction.py",
+      "size_bytes": 2961,
+      "sha256": "feb8e7a6bef154e4b2a887748eb9da86bc4b5fbc731e53a196036d803dc36b4f"
+    },
+    {
+      "path": "source_provenance.json",
+      "size_bytes": 3714,
+      "sha256": "ca1f132359c23b677c50ff2484a5f69c1a74a7c95caa12cce9a0d5c2dad013bb"
+    },
+    {
+      "path": "src/ulmvis/__init__.py",
+      "size_bytes": 212,
+      "sha256": "6c83685de4a0a9691cfc617fcf2c46d6aaaca9f5756ec8c0d065ee9f38df20cd"
+    },
+    {
+      "path": "src/ulmvis/data/__init__.py",
+      "size_bytes": 147,
+      "sha256": "2fcfcaf138e3306d21e2d47a4b061a2ef001aa80a5de69bc1b8eca130679d68e"
+    },
+    {
+      "path": "src/ulmvis/data/discovery.py",
+      "size_bytes": 2783,
+      "sha256": "d745ed708dcb69df8130ddc350d3560cc5beaa1eb9151c2916e1ca4eb8fb5cf9"
+    },
+    {
+      "path": "src/ulmvis/data/mat_format.py",
+      "size_bytes": 2508,
+      "sha256": "929c9c8eeb907a21c3d744cdef920cd38b4be0c39377f961ece19b1a7d5dc18d"
+    },
+    {
+      "path": "src/ulmvis/data/mat_reader.py",
+      "size_bytes": 5034,
+      "sha256": "b16ed0c6b0a8c1ae0e05421e8172a40e2f1bfa4ec82f5692e841f196b073175e"
+    },
+    {
+      "path": "src/ulmvis/data/models.py",
+      "size_bytes": 2779,
+      "sha256": "062a54110de3e33bf6434c5c6c30d9b17e6e5860c689f3f5fbdefeeee4289c9c"
+    },
+    {
+      "path": "tests_modular/test_continuity.py",
+      "size_bytes": 2675,
+      "sha256": "492feb9b772ef62448e715d60e953212499793103b34ef23b98be2982edce868"
+    },
+    {
+      "path": "tests_modular/test_reconstruction_core.py",
+      "size_bytes": 1493,
+      "sha256": "855a449d9ece518bb6809bbecd3b6aec59db70cc33f7de2919f69ca06042d33b"
+    },
+    {
+      "path": "tests_modular/test_tubular.py",
+      "size_bytes": 1829,
+      "sha256": "250877c331c517210bb2aaff94c371d6f3819a28009f37213127c1b0337dd833"
+    },
+    {
+      "path": "tubular_core.py",
+      "size_bytes": 5817,
+      "sha256": "2e7e9f0d010b00e5292e5a9d4def66fed7ce83b285430aa72063e431ad691512"
+    },
+    {
+      "path": "verification.json",
+      "size_bytes": 2485,
+      "sha256": "d965a59d9f8478717fe84f343f1382a0f6c6a6f21317b1b2deec9994667db3ea"
+    },
+    {
+      "path": "验证记录_中文.md",
+      "size_bytes": 2540,
+      "sha256": "54c219aea547c39f9a726ec0d6dc42416911c471274e5d8f5c1d74f82c6ca991"
+    }
+  ]
+}

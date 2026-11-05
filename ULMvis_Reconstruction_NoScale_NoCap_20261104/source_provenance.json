@@ -1,0 +1,97 @@
+{
+  "说明": "来源为当前无上限版本和已经生成的 1.0 倍对比模型；未采用早期 0.75 倍且封顶 120 μm 的默认参数。",
+  "export_date": "2026-11-04",
+  "sources": [
+    {
+      "path": "rebuild_full_space.py",
+      "source_sha256": "cbe8e468fb80f414066aa68f5f45412996e054e56752b17f9284728b5ff5a67c",
+      "source_ast_equal": true,
+      "change": "仅中文注释"
+    },
+    {
+      "path": "rebuild_continuous.py",
+      "source_sha256": "d540e415d132b2c96e30117194131df370df4eaaf4f00945d2e80e5fae277482",
+      "source_ast_equal": false,
+      "change": "中文注释；默认输出目录改为 outputs/no_scale_no_cap"
+    },
+    {
+      "path": "full_space_core.py",
+      "source_sha256": "b29ad31ef973cf096f782739de2fba7f214c4a7f7b1cda46792dd5a86a8c4ae5",
+      "source_ast_equal": true,
+      "change": "仅中文注释"
+    },
+    {
+      "path": "continuous_core.py",
+      "source_sha256": "abce5c887d0dc8c4389158e7173d7bf9b27df12a6c975bf8e9fb591cf49aeceb",
+      "source_ast_equal": true,
+      "change": "仅中文注释"
+    },
+    {
+      "path": "tubular_core.py",
+      "source_sha256": "98feeae7b5461260d35024f7381a3f25c464b1009ab74087e74f0272dbdb1a38",
+      "source_ast_equal": true,
+      "change": "仅中文注释"
+    },
+    {
+      "path": "src/ulmvis/__init__.py",
+      "source_sha256": "afda2c8656ec5d82ccdc8f7d9eb2631d4ef736f93d671d04b37de41be8176863",
+      "source_ast_equal": true,
+      "change": "仅中文注释"
+    },
+    {
+      "path": "src/ulmvis/data/__init__.py",
+      "source_sha256": "b8f9313a2ffdfcad57c18b8cc77f6d9e442559e068a396035f645a999f3f851f",
+      "source_ast_equal": true,
+      "change": "仅中文注释"
+    },
+    {
+      "path": "src/ulmvis/data/discovery.py",
+      "source_sha256": "b07b9c4d08bfd1cceffa961ba35c61ca652fa05cdebf235e84ce728a9b4cb2fb",
+      "source_ast_equal": true,
+      "change": "仅中文注释"
+    },
+    {
+      "path": "src/ulmvis/data/models.py",
+      "source_sha256": "d497ea2f7f72bdeff90a80c75c7f7792d2821bd8c13540818a8f1f63869482c5",
+      "source_ast_equal": true,
+      "change": "仅中文注释"
+    },
+    {
+      "path": "src/ulmvis/data/mat_format.py",
+      "source_sha256": "291f1126bbd84928ffaf9a875997d4f1a48f5a54aeae0de13f6fca743c73ada5",
+      "source_ast_equal": true,
+      "change": "仅中文注释"
+    },
+    {
+      "path": "src/ulmvis/data/mat_reader.py",
+      "source_sha256": "e8e0d977b95fdc65dcea3462f7b9ce04f14243822dd4b035d376239c66ebd43f",
+      "source_ast_equal": true,
+      "change": "仅中文注释"
+    },
+    {
+      "path": "tests_modular/test_reconstruction_core.py",
+      "source_sha256": "82bc987e2c33f1ab919b9da2c9d2fe0552e016e57f900f30572dbdae2f5b3272",
+      "source_ast_equal": true,
+      "change": "仅中文注释"
+    },
+    {
+      "path": "tests_modular/test_continuity.py",
+      "source_sha256": "c59943c65bdb853d606306a77490683d0c56d7eac2766faaf7f78bc05785d61b",
+      "source_ast_equal": true,
+      "change": "仅中文注释"
+    },
+    {
+      "path": "tests_modular/test_tubular.py",
+      "source_sha256": "da3df9904431402937182988ceae60b2fda56c4589276da125b07ca673bf54b8",
+      "source_ast_equal": true,
+      "change": "仅中文注释"
+    },
+    {
+      "path": "rebuild_tubular.py",
+      "source_sha256": "ffc69c3bf51f89b76f8601208161a2374191ddbd00867dca9c135e72f50f3f77",
+      "source_ast_equal": false,
+      "change": "默认 scale=1.0、cap=None；同步参数校验和输出目录；中文注释及准确方法名称；自动创建 assets；数值计算公式保持原样"
+    }
+  ],
+  "reference_run": "此前生成的 scale_100 模型，记录保持原样；导出源码的重建核对另见 verification.json。"
+}

@@ -1,0 +1,30 @@
+{
+  "method": "Regularized skeleton graph; bounded support-derived radii; implicit union of tubes; smooth manifold surface",
+  "metrics": {
+    "paths": 11551,
+    "pruned_short_leaves": 308,
+    "junction_clusters": 6048,
+    "source_skeleton_points": 142675,
+    "minimum_leaf_mm": 0.06,
+    "tube_cells_excluded_from_main_surface": 224,
+    "mesh_components": 1,
+    "open_edges": 0,
+    "mesh_triangles": 7907266,
+    "mesh_vertices": 3950705,
+    "elapsed_s": 70.00177887489554
+  },
+  "settings": {
+    "radius_scale": 1.0,
+    "minimum_radius_mm": 0.022,
+    "maximum_radius_mm": null,
+    "field_sigma_voxels": 0.45,
+    "contour_level_mm": -0.0001
+  },
+  "scope": "Tubular display approximation of the principal supported network",
+  "limitations": [
+    "Circular cross-sections and radius bounds are modeling assumptions",
+    "This is not a measured lumen surface or a validated anatomical reconstruction",
+    "Short terminal branches under 60 micrometers are pruned in this display only",
+    "Original observations and density surfaces are retained separately"
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "说明": "真实数据核验从既有 main_mask/skeleton 开始，不声称重新处理了整套真实 MAT。合成 MAT 则完整运行三个阶段。",
+  "date": "2026-11-04",
+  "status": "passed",
+  "environment": {
+    "python": "3.12.13",
+    "system": "Darwin",
+    "machine": "arm64",
+    "packages": {
+      "numpy": "2.5.4",
+      "scipy": "1.18.1",
+      "scikit-image": "0.26.0",
+      "pyvista": "0.49.1",
+      "vtk": "9.7.1"
+    }
+  },
+  "unit_tests": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0
+  },
+  "real_dataset_inputs_sha256": {
+    "main_mask.npy": "49be0452f9cc61be6afc151680bd7ec97b77715aa83010836c4363de863a51f4",
+    "skeleton.npy": "d77c341ffc001c76c51408ab583df327f350ee8be6e88744f8e3713a42ad2f59"
+  },
+  "real_dataset_default_parameter_rebuild": {
+    "effective_settings": {
+      "radius_scale": 1.0,
+      "minimum_radius_mm": 0.022,
+      "maximum_radius_mm": null,
+      "field_sigma_voxels": 0.45,
+      "contour_level_mm": -0.0001
+    },
+    "arrays_exactly_equal": {
+      "xyz_mm": true,
+      "radius_mm": true,
+      "offsets": true,
+      "mesh_points": true,
+      "mesh_faces": true
+    },
+    "radius": {
+      "samples": 446735,
+      "minimum_um": 22.0,
+      "median_um": 54.37356948852539,
+      "maximum_um": 277.4307556152344
+    },
+    "metrics": {
+      "paths": 11551,
+      "pruned_short_leaves": 308,
+      "junction_clusters": 6048,
+      "source_skeleton_points": 142675,
+      "minimum_leaf_mm": 0.06,
+      "tube_cells_excluded_from_main_surface": 224,
+      "mesh_components": 1,
+      "open_edges": 0,
+      "mesh_triangles": 7907266,
+      "mesh_vertices": 3950705,
+      "elapsed_s": 61.30622329202015
+    },
+    "mesh_volume_mm3": 39.158281597962485
+  },
+  "synthetic_mat_full_pipeline": {
+    "source_files": 4,
+    "stages": [
+      "full-space",
+      "continuous",
+      "tubular"
+    ],
+    "settings": {
+      "radius_scale": 1.0,
+      "minimum_radius_mm": 0.022,
+      "maximum_radius_mm": null,
+      "field_sigma_voxels": 0.45,
+      "contour_level_mm": -0.0001
+    },
+    "metrics": {
+      "paths": 1,
+      "pruned_short_leaves": 0,
+      "junction_clusters": 0,
+      "source_skeleton_points": 51,
+      "minimum_leaf_mm": 0.06,
+      "tube_cells_excluded_from_main_surface": 0,
+      "mesh_components": 1,
+      "open_edges": 0,
+      "mesh_triangles": 11304,
+      "mesh_vertices": 5654,
+      "elapsed_s": 0.18096579099074006
+    },
+    "maximum_centerline_radius_mm": 0.2009975165128708
+  }
+}

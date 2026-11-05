@@ -1,0 +1,15 @@
+{
+  "samples": 142675,
+  "above_120um": 6996,
+  "scaled_max_mm": 0.28,
+  "scaled_quantiles_mm": [
+    0.02,
+    0.05656854249492381,
+    0.1,
+    0.12,
+    0.1697056274847714,
+    0.28
+  ],
+  "applied_max_mm": 0.28,
+  "no_radius_cap": true
+}
