@@ -16,7 +16,9 @@
 !/tests_modular/
 !/requirements/
 !/tests_modular/
-!/web/
+!/bubble-flow-viewer/
+!/reconstruction/
+!/MERGE_NOTES.md
 !/scripts/
 !/scripts/
 /scripts/*
@@ -90,4 +92,4 @@ outputs/
 *.key
 *.pfx
 *.local.json
-!/ULMvis_Zifei_version_20261028/
+/assets/

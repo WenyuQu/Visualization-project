@@ -1,0 +1,8 @@
+# Same versions as ../requirements/windows-py314.lock, so both apps share one environment
+numpy==2.5.3
+scipy==1.18.1
+pyvista==0.49.0
+pyvistaqt==0.13.1
+PySide6_Essentials==6.12.0
+pytest==9.1.1
+matplotlib==3.11.2
