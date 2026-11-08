@@ -1,6 +1,0 @@
-# 中文说明：重建所需依赖；不需要 Qt、Houdini、Amira 或图形界面。
-numpy
-scipy
-scikit-image
-pyvista
-vtk
