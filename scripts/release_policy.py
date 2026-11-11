@@ -8,6 +8,7 @@ DOCS={"architecture.md","developer_guide.md","dataset_guide.md","rendering_guide
       "github_handoff.md","github_file_audit.md","assets/ATTRIBUTION.md","assets/stable_global.png","assets/stable_closeup.png"}
 # 中文说明：仅加入可共享的 macOS 文档；机器路径、日志及媒体仍由原排除规则保留在本地。
 DOCS.update({"macos_guide.md", "macos_validation.md"})
+DOCS.update({"fittedflow_guide.md", "app_guide.md"})
 SCRIPTS={"audit_release.py","check_package.py","release_policy.py","validate_modular_gui.py","validate_modular_regression.py"}
 DENIED_SUFFIXES={".pyc",".pyo",".npz",".npy",".mat",".zip",".mp4",".h5",".hdf5",".vtu",".vtp",".log",".crdownload",".pem",".key",".pfx"}
 
