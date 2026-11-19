@@ -29,11 +29,11 @@ def check()->dict:
                 assert not module.startswith(("experiments","ulm_viz")),(name,module)
                 if module.startswith("ulmvis."):
                     edges.add(module)
-                    if name.split(".")[1] in ("data","analysis","flow","spatial","common"):
+                    if name.split(".")[1] in ("data","analysis","flow","spatial","common","fittedflow"):
                         assert module.split(".")[1] not in ("app","rendering","export"),(name,module)
                 else:
                     external.add(module.split(".")[0])
-                    if name.split(".")[1:2] and name.split(".")[1] in ("data","analysis","flow","spatial","common"):
+                    if name.split(".")[1:2] and name.split(".")[1] in ("data","analysis","flow","spatial","common","fittedflow"):
                         assert not module.startswith(("pyvista","vtk","PySide6","PyQt","PIL")),(name,module)
         graph[name]=edges
     for path in (ROOT/"tests_modular").rglob("*.py"):

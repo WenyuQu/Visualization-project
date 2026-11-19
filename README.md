@@ -120,6 +120,16 @@ The [macOS guide](docs/macos_guide.md) includes a real-data example for an exist
 
 ## Quick start and demo
 
+**Start window (all steps in one app).** Install with the reconstruction extra too
+(`pip install -e ".[viewer,video,reconstruction,dev]"`), then run `ulm-app`. Pick 4–16 track
+files, choose which one feeds the bubble animation, and press **Reconstruct and render**. Progress
+bars show each stage. When it finishes, the viewer opens with the reconstructed vessels drawn
+around the bubbles. Runs are saved in `<workspace>/runs/` and can be reopened or continued from
+**Previous runs**. See the [app guide](docs/app_guide.md).
+
+The individual commands below do the same steps one at a time.
+
+
 Obtain `tracks.zip` from the [official dataset page](https://zenodo.org/records/10204813) and place it in the project root. No data is bundled or downloaded automatically. The stable pipeline processes **only `tracks/tracks_001.mat`**, loading the complete MATLAB cell variable before applying parsing limits. Allow several GB of disk space for the 450-frame cache.
 
 ```powershell
@@ -135,11 +145,13 @@ The first three commands prepare data offline. Viewer/export read verified exist
 
 | Command | Function | Modules |
 |---|---|---|
+| `ulm-app` | Start window: select tracks → reconstruct → bubbles → viewer, with progress | `app` + `reconstruction/` |
 | `ulm-preprocess` | Load, normalize and flag original trajectories | `data` |
 | `ulm-analyse` | Guide paths, support layers, speed statistics | `analysis`, `flow` |
 | `ulm-flow` | Stream deterministic scientific snapshots | `flow` |
 | `ulm-viewer` | Interact with prepared data | `app`, `rendering`, `spatial` |
 | `ulm-export` | PNG or verified MP4 | `export` |
+| `ulm-fittedflow` | Fitted-flow microbubble animation (section speed): inputs, cache, view, MP4 | `fittedflow`, `rendering`, `export` |
 
 `python -m ulmvis <command>` is also supported. Presets in `configs/ulmvis/` cover stable, scientific display, presentation, flow, depth and export. “Scientific” selects the R2 display reference; it does not upgrade the animation's scientific validity.
 
@@ -153,6 +165,7 @@ src/ulmvis/
   flow/        paths, allocation, representative motion
   spatial/     camera-depth/ROI mathematics and display controller
   rendering/   owned VTK batches, colours, layers, camera and aids
+  fittedflow/  fitted-flow microbubble model, colours and playback cache
   export/      streaming media and reproducibility records
   app/         CLI, configuration, orchestration, playback and Qt controls
   presets/     installed JSON configurations
@@ -160,7 +173,7 @@ src/ulmvis/
 
 Numerical modules do not depend on Qt/VTK. The renderer never reads MAT or advances motion. Historical experiments and the previous package remain in the maintainer workspace and have a separate index. The developer package contains the stable `ulmvis` implementation.
 
-[Architecture](docs/architecture.md) · [Developer guide](docs/developer_guide.md) · [Dataset](docs/dataset_guide.md) · [Rendering](docs/rendering_guide.md) · [Inventory](docs/codebase_inventory.md) · [Regression results](docs/regression_results.md) · [Experiments](docs/legacy_experiments.md).
+[Architecture](docs/architecture.md) · [App guide](docs/app_guide.md) · [Fitted flow](docs/fittedflow_guide.md) · [Developer guide](docs/developer_guide.md) · [Dataset](docs/dataset_guide.md) · [Rendering](docs/rendering_guide.md) · [Inventory](docs/codebase_inventory.md) · [Regression results](docs/regression_results.md) · [Experiments](docs/legacy_experiments.md).
 
 [CONTRIBUTING](CONTRIBUTING.md) defines module responsibilities and branch/PR workflow. Windows CI runs core installation, analytical tests and package checks. Actual GPU/GUI validation is opt-in and reported separately. This is a developer package with a working Viewer, not a bundled EXE.
 

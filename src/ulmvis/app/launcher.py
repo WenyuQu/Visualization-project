@@ -1,0 +1,604 @@
+"""``ulm-app``: start window. Pick track files, reconstruct, build bubbles, then open the viewer.
+
+Each stage runs as its own process (``QProcess``) so the window stays responsive and a
+stage can be cancelled; ``ulmvis.app.pipeline`` holds the stage list and progress rules.
+"""
+from __future__ import annotations
+from datetime import datetime, timezone
+import os
+from pathlib import Path
+import subprocess
+import sys
+from time import monotonic
+from uuid import uuid4
+
+from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
+from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QGroupBox,
+                               QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow,
+                               QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSplitter,
+                               QVBoxLayout, QWidget)
+
+from . import pipeline
+
+STYLE = """
+QWidget { background:#111721; color:#dfe8f4; font-size:14px; }
+QGroupBox { border:1px solid #2c3a4f; border-radius:6px; margin-top:14px; padding:10px 8px 8px 8px; }
+QGroupBox::title { subcontrol-origin:margin; left:10px; padding:0 4px; color:#93a5bb; }
+QPushButton, QComboBox, QLineEdit { padding:6px 12px; background:#243247; border:1px solid #40536e; border-radius:4px; }
+QPushButton:hover { background:#344860; } QPushButton:disabled { color:#6b7a8f; background:#1a2433; }
+QPushButton#primary { background:#2f6fb3; border-color:#4b8fd6; font-weight:600; padding:9px 16px; }
+QPushButton#primary:hover { background:#3a80c8; }
+QListWidget, QPlainTextEdit { background:#0c1119; border:1px solid #2c3a4f; border-radius:4px; }
+QProgressBar { background:#0c1119; border:1px solid #2c3a4f; border-radius:4px; text-align:center; min-height:18px; }
+QProgressBar::chunk { background:#3a86d4; border-radius:3px; }
+QProgressBar#thin { min-height:6px; max-height:6px; border:none; }
+QLabel#muted { color:#93a5bb; font-size:12px; }
+"""
+ICONS = {"pending": "○", "running": "◐", "done": "✓", "failed": "✗", "cancelled": "■"}
+COLORS = {"pending": "#6b7a8f", "running": "#4b9be8", "done": "#5fc58a", "failed": "#e5646b", "cancelled": "#d0a24c"}
+
+
+def _size(n: int) -> str:
+    return f"{n/1024**2:,.0f} MB" if n >= 1024**2 else f"{n/1024:,.0f} KB"
+
+
+def _clock(seconds: float) -> str:
+    seconds = int(seconds)
+    return f"{seconds//3600:d}:{seconds//60 % 60:02d}:{seconds % 60:02d}" if seconds >= 3600 else f"{seconds//60:02d}:{seconds % 60:02d}"
+
+
+class StageRow:
+    def __init__(self, grid: QGridLayout, row: int, stage: pipeline.Stage):
+        self.stage = stage
+        self.icon = QLabel()
+        self.icon.setFixedWidth(22)
+        self.title = QLabel(stage.title)
+        self.bar = QProgressBar()
+        self.bar.setObjectName("thin")
+        self.bar.setTextVisible(False)
+        self.bar.setRange(0, 1000)
+        self.time = QLabel("")
+        self.time.setObjectName("muted")
+        self.time.setMinimumWidth(60)
+        self.time.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        grid.addWidget(self.icon, row, 0)
+        grid.addWidget(self.title, row, 1)
+        grid.addWidget(self.bar, row, 2)
+        grid.addWidget(self.time, row, 3)
+        self.set("pending")
+
+    def set(self, status: str, fraction: float | None = 0., seconds: float | None = None):
+        self.status = status
+        self.icon.setText(ICONS[status])
+        self.icon.setStyleSheet(f"color:{COLORS[status]}; font-size:16px;")
+        self.title.setStyleSheet("font-weight:600;" if status == "running" else f"color:{'#dfe8f4' if status == 'done' else '#b9c6d6'};")
+        if status == "running" and fraction is None:
+            self.bar.setRange(0, 0)  # busy animation: stage reports no measurable progress
+        else:
+            self.bar.setRange(0, 1000)
+            self.bar.setValue(1000 if status == "done" else round(1000*(fraction or 0)))
+        if seconds is not None:
+            self.time.setText(_clock(seconds))
+
+
+class LauncherWindow(QMainWindow):
+    def __init__(self, workspace: Path | None = None):
+        super().__init__()
+        self.setWindowTitle("ULMvis | Reconstruct and render")
+        self.resize(1500, 900)
+        self.setStyleSheet(STYLE)
+        self.workspace = workspace
+        self.process: QProcess | None = None
+        self.run: Path | None = None
+        self.queue: list[pipeline.Stage] = []
+        self.stage: pipeline.Stage | None = None
+        self.parser: pipeline.ProgressParser | None = None
+        self.stage_fraction: float | None = 0.
+        self.stage_started = self.run_started = 0.
+        self.buffer = b""
+        self.cancelling = False
+        self.viewers = []
+        central = QWidget()
+        self.setCentralWidget(central)
+        outer = QVBoxLayout(central)
+        outer.setContentsMargins(14, 10, 14, 10)
+        header = QHBoxLayout()
+        title = QLabel("ULMvis")
+        title.setStyleSheet("font-size:20px; font-weight:700;")
+        header.addWidget(title)
+        header.addWidget(QLabel("Select tracks → reconstruct vessels → animate bubbles → explore in 3D"))
+        header.addStretch()
+        self.workspace_label = QLabel()
+        self.workspace_label.setObjectName("muted")
+        change = QPushButton("Change workspace…")
+        change.clicked.connect(self.choose_workspace)
+        header.addWidget(self.workspace_label)
+        header.addWidget(change)
+        outer.addLayout(header)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        outer.addWidget(splitter, stretch=1)
+        splitter.addWidget(self._left_panel())
+        splitter.addWidget(self._right_panel())
+        splitter.setSizes([560, 940])
+        self.ticker = QTimer(self)
+        self.ticker.setInterval(500)
+        self.ticker.timeout.connect(self._tick)
+        if workspace is None:
+            try:
+                from .config import workspace as infer
+                self.workspace = infer()
+            except (ValueError, FileNotFoundError):
+                self.workspace = None
+        self._set_workspace(self.workspace)
+
+    # --- layout ------------------------------------------------------------------------
+    def _left_panel(self) -> QWidget:
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(0, 0, 8, 0)
+        data = QGroupBox("1 · Track data")
+        d = QVBoxLayout(data)
+        buttons = QHBoxLayout()
+        for text, slot in (("Add files…", self.add_files), ("Add folder…", self.add_folder), ("Remove", self.remove_files)):
+            button = QPushButton(text)
+            button.clicked.connect(slot)
+            buttons.addWidget(button)
+        buttons.addStretch()
+        d.addLayout(buttons)
+        self.file_list = QListWidget()
+        self.file_list.itemChanged.connect(self._selection_changed)
+        d.addWidget(self.file_list, stretch=1)
+        self.selection_label = QLabel()
+        self.selection_label.setObjectName("muted")
+        d.addWidget(self.selection_label)
+        form = QGridLayout()
+        form.addWidget(QLabel("Bubbles from"), 0, 0)
+        self.bubble_box = QComboBox()
+        self.bubble_box.setToolTip("The bubble animation uses one track file; the vessels use all checked files")
+        form.addWidget(self.bubble_box, 0, 1)
+        form.addWidget(QLabel("Run name"), 1, 0)
+        self.name_edit = QLineEdit(self._default_name())
+        form.addWidget(self.name_edit, 1, 1)
+        d.addLayout(form)
+        self.start_button = QPushButton("Reconstruct and render")
+        self.start_button.setObjectName("primary")
+        self.start_button.clicked.connect(self.start_new)
+        d.addWidget(self.start_button)
+        layout.addWidget(data, stretch=3)
+        runs = QGroupBox("Previous runs")
+        r = QVBoxLayout(runs)
+        self.run_list = QListWidget()
+        self.run_list.itemSelectionChanged.connect(self._run_selected)
+        self.run_list.itemDoubleClicked.connect(lambda *_: self.open_or_continue())
+        r.addWidget(self.run_list, stretch=1)
+        row = QHBoxLayout()
+        self.open_button = QPushButton("Open")
+        self.open_button.clicked.connect(self.open_or_continue)
+        self.folder_button = QPushButton("Show folder")
+        self.folder_button.clicked.connect(self.show_folder)
+        refresh = QPushButton("Refresh")
+        refresh.clicked.connect(self.refresh_runs)
+        for w in (self.open_button, self.folder_button, refresh):
+            row.addWidget(w)
+        row.addStretch()
+        r.addLayout(row)
+        layout.addWidget(runs, stretch=2)
+        return panel
+
+    def _right_panel(self) -> QWidget:
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(8, 0, 0, 0)
+        box = QGroupBox("2 · Progress")
+        b = QVBoxLayout(box)
+        self.run_title = QLabel("No run in progress")
+        self.run_title.setStyleSheet("font-size:16px; font-weight:600;")
+        b.addWidget(self.run_title)
+        self.overall = QProgressBar()
+        self.overall.setRange(0, 1000)
+        self.overall.setFormat("0%")
+        b.addWidget(self.overall)
+        self.activity = QLabel("Choose 4–16 track files, then press Reconstruct and render.")
+        self.activity.setObjectName("muted")
+        b.addWidget(self.activity)
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        line.setStyleSheet("color:#2c3a4f;")
+        b.addWidget(line)
+        grid = QGridLayout()
+        grid.setColumnStretch(2, 1)
+        grid.setHorizontalSpacing(12)
+        self.rows = {s.key: StageRow(grid, i, s) for i, s in enumerate(pipeline.STAGES)}
+        view_icon = QLabel("◇")
+        view_icon.setStyleSheet("color:#6b7a8f; font-size:16px;")
+        grid.addWidget(view_icon, len(self.rows), 0)
+        grid.addWidget(QLabel("Open 3D viewer · vessels + bubbles"), len(self.rows), 1)
+        b.addLayout(grid)
+        buttons = QHBoxLayout()
+        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.clicked.connect(self.cancel)
+        self.viewer_button = QPushButton("Open viewer")
+        self.viewer_button.setObjectName("primary")
+        self.viewer_button.clicked.connect(lambda: self.open_viewer(self.run))
+        self.log_button = QPushButton("Show details")
+        self.log_button.setCheckable(True)
+        self.log_button.toggled.connect(lambda on: (self.log.setVisible(on), self.log_button.setText("Hide details" if on else "Show details")))
+        for w in (self.cancel_button, self.viewer_button, self.log_button):
+            buttons.addWidget(w)
+        buttons.addStretch()
+        b.addLayout(buttons)
+        layout.addWidget(box)
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setMaximumBlockCount(5000)
+        self.log.setStyleSheet("font-family:Consolas,Menlo,monospace; font-size:12px;")
+        self.log.setVisible(False)
+        layout.addWidget(self.log, stretch=1)
+        layout.addStretch(0)
+        self._busy(False)
+        self.viewer_button.setEnabled(False)
+        return panel
+
+    # --- workspace and data selection --------------------------------------------------
+    @staticmethod
+    def _default_name() -> str:
+        return "run_"+datetime.now().strftime("%Y%m%d_%H%M")
+
+    def choose_workspace(self):
+        folder = QFileDialog.getExistingDirectory(self, "Workspace folder (runs are saved in <workspace>/runs)",
+                                                  str(self.workspace or Path.home()))
+        if folder:
+            self._set_workspace(Path(folder))
+
+    def _set_workspace(self, folder: Path | None):
+        self.workspace = Path(folder).resolve() if folder else None
+        self.workspace_label.setText(f"Workspace: {self.workspace}" if self.workspace else "No workspace selected")
+        if self.workspace and self.file_list.count() == 0:
+            tracks = self.workspace/"tracks"
+            if tracks.is_dir():
+                self._add_paths(sorted(tracks.glob("*.mat")))
+        self.refresh_runs()
+        self._selection_changed()
+
+    def add_files(self):
+        start = str(self.workspace/"tracks") if self.workspace and (self.workspace/"tracks").is_dir() else str(self.workspace or Path.home())
+        files, _ = QFileDialog.getOpenFileNames(self, "Select track files", start, "MATLAB tracks (*.mat)")
+        self._add_paths([Path(f) for f in files])
+
+    def add_folder(self):
+        folder = QFileDialog.getExistingDirectory(self, "Folder with .mat track files", str(self.workspace or Path.home()))
+        if folder:
+            self._add_paths(sorted(p for p in Path(folder).iterdir() if p.suffix.lower() == ".mat"))
+
+    def _add_paths(self, paths):
+        known = {self.file_list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.file_list.count())}
+        self.file_list.blockSignals(True)
+        for path in paths:
+            path = Path(path).resolve()
+            if str(path) in known or not path.is_file():
+                continue
+            item = QListWidgetItem(f"{path.name}    {_size(path.stat().st_size)}    {path.parent}")
+            item.setData(Qt.ItemDataRole.UserRole, str(path))
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            checked = sum(self._checked_count()) < pipeline.MAX_FILES
+            item.setCheckState(Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked)
+            self.file_list.addItem(item)
+        self.file_list.blockSignals(False)
+        self._selection_changed()
+
+    def _checked_count(self):
+        return [1 for i in range(self.file_list.count()) if self.file_list.item(i).checkState() == Qt.CheckState.Checked]
+
+    def remove_files(self):
+        for item in self.file_list.selectedItems():
+            self.file_list.takeItem(self.file_list.row(item))
+        self._selection_changed()
+
+    def selected_files(self) -> list[Path]:
+        return [Path(self.file_list.item(i).data(Qt.ItemDataRole.UserRole)) for i in range(self.file_list.count())
+                if self.file_list.item(i).checkState() == Qt.CheckState.Checked]
+
+    def _selection_changed(self, *_):
+        files = self.selected_files()
+        previous = self.bubble_box.currentData()
+        self.bubble_box.clear()
+        for path in files:
+            too_big = path.stat().st_size > pipeline.MAX_BUBBLE_SOURCE_BYTES
+            self.bubble_box.addItem(path.name+("  (too large)" if too_big else ""), str(path))
+        index = self.bubble_box.findData(previous)
+        self.bubble_box.setCurrentIndex(index if index >= 0 else 0)
+        n = len(files)
+        ok = pipeline.MIN_FILES <= n <= pipeline.MAX_FILES
+        self.selection_label.setText(f"{n} file(s) checked · {_size(sum(p.stat().st_size for p in files))} · "
+                                     + ("ready" if ok else f"need {pipeline.MIN_FILES}–{pipeline.MAX_FILES}"))
+        self.selection_label.setStyleSheet("color:#5fc58a;" if ok else "color:#d0a24c;")
+        self.start_button.setEnabled(ok and self.workspace is not None and self.process is None)
+
+    # --- previous runs -------------------------------------------------------------------
+    def refresh_runs(self):
+        self.run_list.clear()
+        if not self.workspace:
+            return
+        for run in pipeline.list_runs(self.workspace):
+            if run.complete:
+                state = "complete"
+            elif run.last_error:
+                state = f"stopped at {pipeline.BY_KEY[run.next_stage].title.split(' · ')[-1]}"
+            else:
+                state = f"to continue: {pipeline.BY_KEY[run.next_stage].title.split(' · ')[-1]}"
+            item = QListWidgetItem(f"{'✓' if run.complete else '…'}  {run.name}    {run.files} files · bubbles {run.bubble_source} · {state}")
+            item.setData(Qt.ItemDataRole.UserRole, str(run.path))
+            item.setToolTip(run.last_error or str(run.path))
+            self.run_list.addItem(item)
+        self._run_selected()
+
+    def _selected_run(self) -> Path | None:
+        items = self.run_list.selectedItems()
+        return Path(items[0].data(Qt.ItemDataRole.UserRole)) if items else None
+
+    def _run_selected(self):
+        run = self._selected_run()
+        idle = self.process is None
+        self.open_button.setEnabled(run is not None and idle)
+        self.folder_button.setEnabled(run is not None)
+        if run is not None:
+            self.open_button.setText("Open viewer" if not pipeline.pending(run) else "Continue")
+            if idle:
+                self._show_run(run)
+
+    def show_folder(self):
+        run = self._selected_run() or self.run
+        if run is None:
+            return
+        if sys.platform == "win32":
+            os.startfile(run)  # noqa: S606 - user-requested folder view
+        else:
+            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(run)])
+
+    def open_or_continue(self):
+        run = self._selected_run()
+        if run is None or self.process is not None:
+            return
+        if pipeline.pending(run):
+            self.start(run)
+        else:
+            self.open_viewer(run)
+
+    # --- running stages ------------------------------------------------------------------
+    def start_new(self):
+        try:
+            run = pipeline.create_run(self.workspace, self.name_edit.text().strip(), self.selected_files(),
+                                      Path(self.bubble_box.currentData() or ""))
+        except (ValueError, FileExistsError, FileNotFoundError, OSError) as error:
+            QMessageBox.warning(self, "Cannot start", str(error))
+            return
+        self.name_edit.setText(self._default_name())
+        self.refresh_runs()
+        self.start(run)
+
+    def _show_run(self, run: Path):
+        self.run = run
+        value = pipeline.read_run(run)
+        self.run_title.setText(f"{value['name']} · {len(value['tracks'])} files · bubbles from {value['bubble_source']}")
+        for key, row in self.rows.items():
+            info = value["stages"].get(key, {})
+            if row.stage.done(run):
+                row.set("done", 1., info.get("elapsed_s"))
+            elif info.get("status") in ("failed", "cancelled"):
+                row.set(info["status"], 0., info.get("elapsed_s"))
+            else:
+                row.set("pending", 0.)
+                row.time.setText("")
+        self._update_overall()
+        complete = not pipeline.pending(run)
+        self.viewer_button.setEnabled(complete and self.process is None)
+        failed = [v.get("error") for v in value["stages"].values() if v.get("status") == "failed"]
+        self.activity.setText("Complete. Open the viewer to explore." if complete
+                              else f"Stopped: {failed[-1]}" if failed else "Not finished yet. Press Continue to resume.")
+
+    def start(self, run: Path):
+        self.log.clear()
+        self._show_run(run)
+        self.queue = pipeline.pending(run)
+        self.run_started = monotonic()
+        self._busy(True)
+        self.ticker.start()
+        self._next_stage()
+
+    def _next_stage(self):
+        run = self.run
+        if not self.queue:
+            self._finish("All stages complete. Opening the viewer…", ok=True)
+            QTimer.singleShot(300, lambda: self.open_viewer(run))
+            return
+        self.stage = stage = self.queue.pop(0)
+        files = len(pipeline.read_run(run)["tracks"])
+        self.parser = pipeline.ProgressParser(stage.key, files=files)
+        self.stage_fraction = None if stage.key in ("preprocess", "analyse") else 0.
+        try:
+            moved = pipeline.set_aside_partial(run, stage.key)
+            argv = pipeline.command(run, stage.key)
+        except OSError as error:
+            return self._stage_failed(str(error))
+        for path in moved:
+            self._log(f"[launcher] Moved partial output of an earlier attempt to {path}")
+        self._log(f"[launcher] {stage.title}\n$ {' '.join(argv)}")
+        pipeline.record(run, stage.key, status="running", started=pipeline.now(), error=None)
+        self.rows[stage.key].set("running", self.stage_fraction, 0)
+        self.activity.setText(stage.title+" …")
+        self.stage_started = monotonic()
+        self.buffer = b""
+        self.process = process = QProcess(self)
+        env = QProcessEnvironment()
+        for key, value in pipeline.environment(run).items():
+            env.insert(key, value)
+        process.setProcessEnvironment(env)
+        process.setWorkingDirectory(str(run))
+        process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        process.readyReadStandardOutput.connect(self._read)
+        process.finished.connect(self._stage_finished)
+        process.errorOccurred.connect(self._process_error)
+        process.start(argv[0], argv[1:])
+
+    def _read(self):
+        if self.process is None:
+            return
+        self.buffer += bytes(self.process.readAllStandardOutput())
+        *lines, self.buffer = self.buffer.split(b"\n")
+        for raw in lines:
+            line = raw.decode("utf-8", "replace").rstrip("\r")
+            self._log(line)
+            progress = self.parser.feed(line)
+            if progress.fraction is not None:
+                self.stage_fraction = progress.fraction
+            if progress.message:
+                self.activity.setText(f"{self.stage.title} · {progress.message}")
+        self.rows[self.stage.key].set("running", self.stage_fraction, monotonic()-self.stage_started)
+        self._update_overall()
+
+    def _stage_finished(self, code: int, _status):
+        if self.process is None:
+            return
+        self._read()
+        if self.buffer:
+            self._log(self.buffer.decode("utf-8", "replace"))
+        self.process.deleteLater()
+        self.process = None
+        stage, run = self.stage, self.run
+        elapsed = monotonic()-self.stage_started
+        if self.cancelling:
+            self.cancelling = False
+            pipeline.record(run, stage.key, status="cancelled", finished=pipeline.now(), elapsed_s=elapsed)
+            self.rows[stage.key].set("cancelled", self.stage_fraction or 0., elapsed)
+            return self._finish("Cancelled. Select the run under Previous runs and press Continue to resume.", ok=False)
+        if code == 0 and stage.done(run):
+            pipeline.record(run, stage.key, status="done", finished=pipeline.now(), elapsed_s=elapsed)
+            self.rows[stage.key].set("done", 1., elapsed)
+            self._update_overall()
+            self._next_stage()
+        else:
+            last = [line for line in self.log.toPlainText().splitlines() if line.strip()][-1:] or ["no output"]
+            self._stage_failed(f"{stage.title} exited with code {code}: {last[0][:300]}", elapsed)
+
+    def _process_error(self, error):
+        if error == QProcess.ProcessError.FailedToStart and self.process is not None:
+            self.process.deleteLater()
+            self.process = None
+            self._stage_failed("Could not start the stage process")
+
+    def _stage_failed(self, message: str, elapsed: float = 0.):
+        self.process = None
+        pipeline.record(self.run, self.stage.key, status="failed", finished=pipeline.now(), elapsed_s=elapsed, error=message)
+        self.rows[self.stage.key].set("failed", self.stage_fraction or 0., elapsed)
+        self._log("[launcher] FAILED: "+message)
+        self.log_button.setChecked(True)
+        self._finish("Failed: "+message, ok=False)
+
+    def cancel(self):
+        if self.process is None:
+            return
+        if QMessageBox.question(self, "Cancel", f"Stop {self.stage.title}? Finished stages are kept.") != QMessageBox.StandardButton.Yes:
+            return
+        self.cancelling = True
+        self.queue = []
+        self.process.kill()
+
+    def _finish(self, message: str, *, ok: bool):
+        self.ticker.stop()
+        self._busy(False)
+        self.activity.setText(message)
+        self._update_overall()
+        self.viewer_button.setEnabled(ok)
+        self.refresh_runs()
+        if self.run is not None:
+            for i in range(self.run_list.count()):
+                if self.run_list.item(i).data(Qt.ItemDataRole.UserRole) == str(self.run):
+                    self.run_list.blockSignals(True)
+                    self.run_list.setCurrentRow(i)
+                    self.run_list.blockSignals(False)
+                    # Keep the message above; only refresh the run buttons.
+                    self.open_button.setEnabled(True)
+                    self.folder_button.setEnabled(True)
+                    self.open_button.setText("Continue" if pipeline.pending(self.run) else "Open viewer")
+
+    def _busy(self, busy: bool):
+        self.cancel_button.setEnabled(busy)
+        self.start_button.setEnabled(not busy and self.workspace is not None
+                                     and pipeline.MIN_FILES <= len(self.selected_files()) <= pipeline.MAX_FILES)
+        if hasattr(self, "open_button"):
+            self.open_button.setEnabled(not busy and self._selected_run() is not None)
+
+    def _tick(self):
+        if self.process is not None and self.stage is not None:
+            self.rows[self.stage.key].time.setText(_clock(monotonic()-self.stage_started))
+            self.overall.setFormat(f"{self.overall.value()/10:.0f}%  ·  elapsed {_clock(monotonic()-self.run_started)}")
+
+    def _update_overall(self):
+        if self.run is None:
+            return
+        current = self.stage.key if self.process is not None and self.stage else None
+        value = pipeline.overall(self.run, current, self.stage_fraction)
+        self.overall.setValue(round(1000*value))
+        self.overall.setFormat(f"{100*value:.0f}%")
+
+    def _log(self, text: str):
+        self.log.appendPlainText(text)
+
+    # --- viewer --------------------------------------------------------------------------
+    def open_viewer(self, run: Path | None):
+        if run is None or pipeline.pending(run):
+            return
+        try:
+            from .config import load_config
+            from ulmvis.common.io import write_json
+            from ulmvis.data.scene_assets import SceneAssets
+            from ulmvis.rendering.plotter import configure_runtime
+            from .run_viewer import RunViewer
+            config = load_config(pipeline.CONFIG_NAME, root=run)
+            configure_runtime(run)
+            assets = SceneAssets(config.path("scene"), root=run)
+            frame = min(config.values["viewer"]["initial_frame"], len(assets.cache.records)-1)
+            token = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")+"_"+uuid4().hex[:8]
+            session = config.path("exports")/("viewer_"+token)
+            session.parent.mkdir(parents=True, exist_ok=True)
+            window = RunViewer(assets, session=session, vessel_mesh=run/pipeline.VESSEL_MESH,
+                                  initial_frame=frame, run_name=run.name,
+                               path_sources=config.path("analysis")/"path_sources.json",
+                               guide_paths=config.path("analysis")/"guide_paths.npz",
+                               dataset=config.path("dataset"))
+            write_json(session/"config.json", config.values)
+        except Exception as error:  # show any loading problem instead of closing the launcher
+            QMessageBox.critical(self, "Cannot open viewer", f"{type(error).__name__}: {error}")
+            return
+        window.destroyed.connect(lambda *_: assets.close())
+        window.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.viewers.append(window)
+        window.destroyed.connect(lambda *_: self.viewers.remove(window) if window in self.viewers else None)
+        window.showMaximized()
+        window.raise_()
+        window.activateWindow()
+
+    def closeEvent(self, event):
+        if self.process is not None:
+            if QMessageBox.question(self, "Quit", "A stage is still running. Stop it and quit?") != QMessageBox.StandardButton.Yes:
+                event.ignore()
+                return
+            self.cancelling = True
+            self.process.kill()
+            self.process.waitForFinished(5000)
+        super().closeEvent(event)
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    parser = argparse.ArgumentParser(prog="ulm-app", description="Start window: select tracks, reconstruct, render.")
+    parser.add_argument("--root", type=Path, help="Workspace folder (default: the checkout, if installed with -e)")
+    args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    app = QApplication.instance() or QApplication([])
+    window = LauncherWindow(args.root)
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -16,9 +16,7 @@
 !/tests_modular/
 !/requirements/
 !/tests_modular/
-!/bubble-flow-viewer/
-!/reconstruction/
-!/MERGE_NOTES.md
+!/web/
 !/scripts/
 !/scripts/
 /scripts/*
@@ -36,6 +34,8 @@
 !/docs/macos_validation.md
 !/docs/dataset_guide.md
 !/docs/rendering_guide.md
+!/docs/fittedflow_guide.md
+!/docs/app_guide.md
 !/docs/scientific_scope.md
 !/docs/licensing.md
 !/docs/codebase_inventory.md
@@ -92,4 +92,5 @@ outputs/
 *.key
 *.pfx
 *.local.json
+!/ULMvis_Zifei_version_20261028/
 /assets/

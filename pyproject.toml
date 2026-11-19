@@ -25,6 +25,8 @@ ulm-analyse = "ulmvis.app.cli:analyse_main"
 ulm-flow = "ulmvis.app.cli:flow_main"
 ulm-viewer = "ulmvis.app.cli:viewer_main"
 ulm-export = "ulmvis.app.cli:export_main"
+ulm-fittedflow = "ulmvis.app.fittedflow:main"
+ulm-app = "ulmvis.app.launcher:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -32,6 +34,7 @@ include = ["ulmvis*"]
 
 [tool.setuptools.package-data]
 "ulmvis.presets" = ["*.json"]
+"ulmvis.fittedflow" = ["resources/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests_modular"]
