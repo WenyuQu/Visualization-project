@@ -217,3 +217,86 @@ def test_fittedflow_view_renders_off_screen(tmp_path):
     image = plotter.screenshot(return_img=True)
     plotter.close()
     assert image.shape == (720, 1280, 3) and image.std() > 0
+
+
+# --- Rongxi's Reference V1 style (feature/reference-v1-upload, 3877c12) ---------------
+def test_reference_palette_is_fixed_blue_cyan_gold_orange_and_display_only():
+    from ulmvis.fittedflow.reference_style import SETTINGS, speed_rgb, speed_rgb8
+    values = np.array([0., 60., 1000., np.nan])
+    before = values.copy()
+    rgb = speed_rgb(values)
+    np.testing.assert_allclose(rgb[0], SETTINGS["palette_srgb"][0])
+    np.testing.assert_allclose(rgb[1], SETTINGS["palette_srgb"][-1])
+    np.testing.assert_array_equal(rgb[1], rgb[2])          # >60 saturates the colour only
+    np.testing.assert_allclose(rgb[3], CONFIG["neutral_srgb"])
+    np.testing.assert_array_equal(values[:3], before[:3])
+    assert speed_rgb8(np.array([30.])).dtype == np.uint8
+    blue_to_gold = speed_rgb(np.linspace(0, 60, 7))
+    assert blue_to_gold[0, 2] > blue_to_gold[0, 0] and blue_to_gold[-1, 0] > blue_to_gold[-1, 2]
+
+
+def test_reference_camera_shot_goes_overview_push_in_close_up_with_late_blur():
+    from ulmvis.fittedflow.reference_style import SETTINGS, camera_pose, release_close_camera
+    xyz = np.random.default_rng(0).random((50, 3))*10
+    poses = [camera_pose(q, xyz) for q in np.linspace(0, 1, 101)]
+    assert [p["stage"] for p in poses[:12]] == ["Overview"]*12 and poses[50]["stage"] == "Push-in"
+    assert poses[-1]["stage"] == "Close-up"
+    assert poses[0]["focal_disk"] == 0 and poses[-1]["focal_disk"] == pytest.approx(SETTINGS["close_focal_disk"])
+    near = release_close_camera()[0]
+    distances = [np.linalg.norm(p["position"]-near) for p in poses[:71]]
+    assert distances[0] > 10 and distances[70] < 1e-9 and all(np.diff(distances) <= 1e-9)
+
+
+def test_cli_offers_reference_style_film_and_compare():
+    from ulmvis.app.fittedflow import parser
+    args = parser().parse_args(["film"])
+    assert (args.style, args.frames, args.fps) == ("reference", 240, 30)
+    assert parser().parse_args(["view", "--style", "release"]).style == "release"
+    assert parser().parse_args(["compare"]).command == "compare"
+
+
+def test_reference_style_runs_rongxis_own_file_unchanged():
+    import hashlib
+    from ulmvis.fittedflow import reference_style as rs
+    assert Path(rs.rongxi.__file__).resolve() == rs.SOURCE_FILE.resolve()
+    assert rs.speed_rgb is rs.rongxi.speed_rgb and rs.camera_path is rs.rongxi.camera_path
+    # Git blob of rendering/refrence_v1/app/reference_style.py at 3877c12 (feature/reference-v1-upload).
+    data = rs.SOURCE_FILE.read_bytes().replace(b"\r\n", b"\n")
+    blob = hashlib.sha1(b"blob %d\0" % len(data)+data).hexdigest()
+    assert blob == "fa02308fae87cc5e0823756c6ab6e6c41735402e"
+    assert "houdini_look" not in sys.modules and "section_coloring" not in sys.modules
+
+
+def test_his_camera_path_can_end_on_another_close_up():
+    from ulmvis.fittedflow import reference_style as rs
+    near = (np.array([5., 6., 9.]), np.array([5., 6., 4.]), np.array([0., 1., 0.]), 30.)
+    camera = rs.PoseCamera()
+    xyz = np.array([[0., 0., 0.], [10., 10., 8.]])
+    first = rs.camera_path_to(camera, 0., xyz, near)
+    arrived = rs.camera_path_to(camera, .70, xyz, near)             # push-in ends on the close-up
+    np.testing.assert_allclose(arrived["position"], near[0], atol=1e-9)
+    assert camera.GetFocalDistance() == pytest.approx(5.)          # his explicit focus
+    last = rs.camera_path_to(camera, 1., xyz, near)
+    assert first["focal_disk"] == 0 and last["focal_disk"] == pytest.approx(rs.SETTINGS["close_focal_disk"])
+    assert rs.rongxi.release_close_camera is not None and rs.camera_pose(1., xyz)["stage"] == "Close-up"
+
+
+def _synthetic_inputs(folder: Path):
+    """A tiny two-segment fitted geometry (not the release data)."""
+    x = np.linspace(0, 2, 41)
+    seg = np.column_stack([x, np.zeros_like(x), np.zeros_like(x)])
+    xyz = np.vstack([seg, seg+[0, 1, 0]]).astype(np.float32)
+    np.savez(folder/"geometry.npz", xyz_mm=xyz, radius_mm=np.full(len(xyz), .05, np.float32), offsets=np.array([0, 41, 82]))
+    np.savez(folder/"fit_input.npz", fitted_peak=np.array([20., 30.]), reference_radius_mm=np.array([.05, .05]))
+    return folder/"geometry.npz"
+
+
+def test_live_fitted_flow_only_matches_identical_centrelines(tmp_path):
+    from ulmvis.fittedflow.live import matches
+    geometry = _synthetic_inputs(tmp_path)
+    other = tmp_path/"other.npz"
+    with np.load(geometry) as g:
+        np.savez(other, xyz_mm=g["xyz_mm"]+np.float32(.001), radius_mm=g["radius_mm"], offsets=g["offsets"])
+    assert matches(tmp_path, geometry)
+    assert not matches(tmp_path, other)
+    assert not matches(tmp_path/"missing", geometry)

@@ -71,6 +71,15 @@ the run's own data), and
 cancelled and continued. Rongxi's scripts and the existing tools are unchanged; the app runs
 them as they are. Details: `docs/app_guide.md`.
 
+## Rongxi's Reference V1 rendering (added 18 Nov 2026)
+
+From branch `feature/reference-v1-upload` (commit `3877c12`, `rendering/refrence_v1/`): the
+blue/cyan/gold/orange section-speed colours, explicit focus with close-up-only blur, the 8 s
+overview → push-in → close-up film, and the A/B/C/D comparison. These are now part of
+`ulm-fittedflow` (`ulmvis/fittedflow/reference_style.py`, `--style`, `film`, `compare`) and do
+not need Jerry's Windows bundle. Display only; the fitted model is unchanged. Details:
+`docs/fittedflow_guide.md`.
+
 ## Still to do
 
 - Rongxi: rerun `run_reconstruction.py` on Python 3.14 and compare with his
@@ -87,3 +96,15 @@ them as they are. Details: `docs/app_guide.md`.
 - There are now three desktop views (`ulm-viewer`, `ulm-fittedflow view`, `python -m viewer`).
   Decide which to keep. `FittedFlowView` can be put into the `ulm-viewer` Qt window if you
   want just one.
+- Rongxi's Reference V1 (`rendering/refrence_v1/`, from `feature/reference-v1-upload`) is
+  now run directly: `ulmvis/fittedflow/reference_style.py` loads his `app/reference_style.py`
+  unchanged (a test checks it is byte-identical to his commit). `ulm-fittedflow` and the run
+  viewer (`ulm-app`) both use his colours, focus and `camera_path`. The run viewer's bubbles use
+  the release look's sphere mapper, material and lights (`fittedflow_look.py`). Not yet checked on
+  a real screen; compare one close-up with his `refrence_v1` frames.
+- Run viewer now shows only the group's methods: Jerry's fitted-flow bubbles (live, 30k) or the
+  observed detections; Rongxi's Reference V1 speed colours and film (his `make_movie`, unchanged
+  camera and focus); Jerry's direction palette. The trial track animation (Animation ×10/×100/…,
+  keep-inside fix, direction/density views, trails) was removed. Jerry's model needs his
+  `fit_input.npz`, which exists only for the 15-file reference set; the fitting script has been
+  requested from him.

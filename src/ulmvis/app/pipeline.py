@@ -29,6 +29,7 @@ MIN_FILES, MAX_FILES = 4, 16  # Rongxi's default segmentation needs >= 4 seed fi
 MAX_BUBBLE_SOURCE_BYTES = 268435456  # data.max_mat_bytes in the stable preset
 CONFIG_NAME = "ulmvis_config.json"
 VESSEL_MESH = "outputs/no_scale_no_cap/assets/tubular_vessels.vtp"
+CENTRELINES = "outputs/no_scale_no_cap/assets/regularized_centerlines.npz"  # the tubes' centrelines and radii
 SCENE = "outputs/ulmvis/scene"
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 
@@ -145,9 +146,9 @@ STAGES = (
     Stage("full_space", "Reconstruction 1/3 · density segmentation", 40, "outputs/full_space_20um/assets/reconstruction_report.json"),
     Stage("continuous", "Reconstruction 2/3 · connected network", 15, "outputs/no_scale_no_cap/assets/reconstruction_report.json"),
     Stage("tubular", "Reconstruction 3/3 · tube model", 20, "outputs/no_scale_no_cap/assets/tubular_report.json"),
-    Stage("preprocess", "Bubbles 1/3 · load tracks", 5, "outputs/ulmvis/tracks/manifest.json"),
-    Stage("analyse", "Bubbles 2/3 · guide paths and support", 10, "outputs/ulmvis/analysis/manifest.json"),
-    Stage("flow", "Bubbles 3/3 · animation frames", 8, "outputs/ulmvis/scene/manifest.json"),
+    Stage("preprocess", "Playback 1/3 · load tracks (observed bubbles)", 5, "outputs/ulmvis/tracks/manifest.json"),
+    Stage("analyse", "Playback 2/3 · timeline", 10, "outputs/ulmvis/analysis/manifest.json"),
+    Stage("flow", "Playback 3/3 · timeline frames", 8, "outputs/ulmvis/scene/manifest.json"),
 )
 BY_KEY = {stage.key: stage for stage in STAGES}
 _OUTPUTS = {"full_space": ("outputs/full_space_20um", "outputs/no_scale_no_cap"),
@@ -243,6 +244,10 @@ def create_run(workspace: Path, name: str, files: list[Path], bubble_source: Pat
     config["name"] = f"run {name}"
     config["data"]["sources"] = ["tracks"]
     config["data"]["source_file"] = "tracks/"+TrackChoice(bubble_source).name
+    # The viewer shows Jerry's fitted flow and the recorded detections; the ULMvis track animation
+    # only drives its clock and timeline, so keep it small.
+    config["flow"]["particle_budget"] = 1000
+    config["flow"]["static_point_budget"] = 1000
     validate(config)
     run.mkdir(parents=True)
     (run/CONFIG_NAME).write_text(json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8")

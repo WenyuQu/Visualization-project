@@ -1,4 +1,4 @@
-"""``ulm-app``: start window. Pick track files, reconstruct, build bubbles, then open the viewer.
+"""``ulm-app``: start window. Pick track files, reconstruct (Rongxi), prepare playback, then open the viewer.
 
 Each stage runs as its own process (``QProcess``) so the window stays responsive and a
 stage can be cancelled; ``ulmvis.app.pipeline`` holds the stage list and progress rules.
@@ -106,7 +106,7 @@ class LauncherWindow(QMainWindow):
         title = QLabel("ULMvis")
         title.setStyleSheet("font-size:20px; font-weight:700;")
         header.addWidget(title)
-        header.addWidget(QLabel("Select tracks → reconstruct vessels → animate bubbles → explore in 3D"))
+        header.addWidget(QLabel("Select tracks → reconstruct vessels (Rongxi) → fitted-flow bubbles (Jerry) → explore in 3D"))
         header.addStretch()
         self.workspace_label = QLabel()
         self.workspace_label.setObjectName("muted")
@@ -152,9 +152,9 @@ class LauncherWindow(QMainWindow):
         self.selection_label.setObjectName("muted")
         d.addWidget(self.selection_label)
         form = QGridLayout()
-        form.addWidget(QLabel("Bubbles from"), 0, 0)
+        form.addWidget(QLabel("Observed bubbles from"), 0, 0)
         self.bubble_box = QComboBox()
-        self.bubble_box.setToolTip("The bubble animation uses one track file; the vessels use all checked files")
+        self.bubble_box.setToolTip("Observed bubbles show the detections of one track file; the vessels use all checked files")
         form.addWidget(self.bubble_box, 0, 1)
         form.addWidget(QLabel("Run name"), 1, 0)
         self.name_edit = QLineEdit(self._default_name())
@@ -563,9 +563,10 @@ class LauncherWindow(QMainWindow):
             session.parent.mkdir(parents=True, exist_ok=True)
             window = RunViewer(assets, session=session, vessel_mesh=run/pipeline.VESSEL_MESH,
                                   initial_frame=frame, run_name=run.name,
-                               path_sources=config.path("analysis")/"path_sources.json",
-                               guide_paths=config.path("analysis")/"guide_paths.npz",
-                               dataset=config.path("dataset"))
+                               dataset=config.path("dataset"),
+                               vessel_note=self._vessel_note(run),
+                               centrelines=run/pipeline.CENTRELINES,
+                               fitted_inputs=self.workspace/"assets"/"fittedflow" if self.workspace else None)
             write_json(session/"config.json", config.values)
         except Exception as error:  # show any loading problem instead of closing the launcher
             QMessageBox.critical(self, "Cannot open viewer", f"{type(error).__name__}: {error}")
@@ -577,6 +578,12 @@ class LauncherWindow(QMainWindow):
         window.showMaximized()
         window.raise_()
         window.activateWindow()
+
+    @staticmethod
+    def _vessel_note(run: Path) -> str:
+        files = [t["name"] for t in pipeline.read_run(run)["tracks"]]
+        shown = ", ".join(f.removesuffix(".mat") for f in files[:4])+(" …" if len(files) > 4 else "")
+        return f"Rongxi's tube model (tubular_vessels.vtp) from {len(files)} track files: {shown}"
 
     def closeEvent(self, event):
         if self.process is not None:
