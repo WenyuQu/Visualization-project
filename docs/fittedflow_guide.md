@@ -29,12 +29,40 @@ removes its own bubbles. There is no flow conservation at junctions.
 .\.venv\Scripts\ulm-fittedflow.exe view --count 100000 --view global
 .\.venv\Scripts\ulm-fittedflow.exe export --count 100000     # 1280x720, 60 fps MP4
 .\.venv\Scripts\ulm-fittedflow.exe preview                   # one PNG, no window
+.\.venv\Scripts\ulm-fittedflow.exe film                      # Reference V1 8 s camera shot, 720p30
+.\.venv\Scripts\ulm-fittedflow.exe compare                   # A/B/C/D release vs Reference V1 stills
 ```
 
 `python -m ulmvis fittedflow ...` works too. `--count` replaces the old `BUBBLE_COUNT` in
 `viewer_settings.py`. It shows a fixed subset of bubble IDs and does not change their
 motion. Keys: drag to rotate, scroll to zoom, Space/F9 pause, F10 close-up, F11 global,
 F6 depth of field, F7 colour/mono, F5 look, Q close.
+
+## Reference V1 style (Rongxi, 14 Nov 2026)
+
+Runs Rongxi's own `rendering/refrence_v1/app/reference_style.py` (branch `feature/reference-v1-upload`, commit `3877c12`)
+unchanged, loaded by `ulmvis.fittedflow.reference_style`. It is the default (`--style reference`); use
+`--style release` for Jerry's original look. It changes display only. The fitted model,
+particle positions, radii, VTK sphere rendering and lights are unchanged.
+
+- **Colours:** a continuous blue → cyan → gold → orange map of the same quantity, the local
+  section centre speed on the fixed 0–60 mm/s scale. The legend follows it. These are not
+  artery/vein labels.
+- **Focus:** an explicit focal distance. With automatic focus off, VTK otherwise ignores where
+  the camera looks. The close-up gets a selective blur (focal disk 0.25), and the overview
+  (F11 / `--view global`) has no blur, so small branches are not hidden.
+- **`film`:** one continuous 8 s perspective shot (overview → push in → close-up hold with a
+  small sideways move). It is 240 frames at 30 fps, with model time advancing at 0.02×.
+  This uses the live model, because the 2 s playback cache would loop.
+- **`compare`:** close-up and overview stills, A release · B colour only · C explicit focus
+  only · D both, plus a 2×2 comparison image. Every still uses the same particles, camera,
+  radius and lights.
+
+The colours and camera path are checked against Rongxi's code (identical palette from −5 to
+80 mm/s, identical poses at 21 points). His Windows `.cmd` launchers and PIL caption bars are
+not used: the commands run in the project environment, and the captions are the viewer's own
+on-screen text. The look was inspired by a Physics for Medicine Paris video; it does not claim
+to reproduce that video's software or workflow.
 
 ## Where files go
 

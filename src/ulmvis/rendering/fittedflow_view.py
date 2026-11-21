@@ -11,6 +11,7 @@ import numpy as np
 import pyvista as pv
 from vtkmodules.vtkRenderingCore import vtkRenderer
 
+from ulmvis.fittedflow import reference_style
 from ulmvis.fittedflow.inputs import resource_json
 from .fittedflow_look import ViewerLook, add_speed_legend, install_controls, relative_text
 
@@ -19,7 +20,7 @@ DATA_SECONDS_PER_WALL_SECOND = .02
 
 class FittedFlowView:
     def __init__(self, plotter, sampler, *, start_time: float = .04, look: str = "houdini",
-                 dof: bool = True, view: str = "close", cached: bool = True):
+                 dof: bool = True, view: str = "close", cached: bool = True, style: str = "reference"):
         pv.global_theme.allow_empty_mesh = True
         self.plotter = p = plotter
         self.sampler = sampler
@@ -33,7 +34,8 @@ class FittedFlowView:
         self.cloud["speed"] = np.asarray(speed, dtype=np.float32)
         legacy = p.add_mesh(self.cloud, scalars="speed", cmap="viridis", clim=(0, 60), point_size=5.5,
                             render_points_as_spheres=True, lighting=False, show_scalar_bar=False)
-        self.look = ViewerLook(p, self.cloud, self.state, [legacy], preset=look, dof=dof)
+        self.style = style
+        self.look = ViewerLook(p, self.cloud, self.state, [legacy], preset=look, dof=dof, style=style)
         mapper = legacy.GetMapper()
         mapper.SetScalarModeToUsePointFieldData()
         mapper.SelectColorArray("houdini_rgb")
@@ -55,7 +57,7 @@ class FittedFlowView:
         for actor in (self.title, self.legend, self.clock, self.help):
             p.renderer.RemoveViewProp(actor)
             self.hud.AddViewProp(actor)
-        self.speed_bar = add_speed_legend(self.hud)
+        self.speed_bar = add_speed_legend(self.hud, style)
         (self.closeup if view == "close" else self.global_view)()
         self.refresh_titles()
         self.refresh()
@@ -65,10 +67,16 @@ class FittedFlowView:
         look = self.look
         section = look.palette == "section_speed"
         self.speed_bar.SetVisibility(self.visible and section)
-        self.title.SetInput("R1 / "+("CROSS-SECTION SPEED" if section else "SILVER PARTICLES")
+        reference = self.style == "reference"
+        self.title.SetInput(("R1 / REFERENCE V1" if reference and section else
+                             "R1 / "+("CROSS-SECTION SPEED" if section else "SILVER PARTICLES"))
                             if look.is_matte(0) else "R1 / FAST POINT PREVIEW")
-        color = ("Blue: slower / Red: faster (60+ saturated)\nOne center speed per local cross-section"
-                 if section else "Uniform silver white; appearance only")
+        if section and reference:
+            color = "Blue / cyan: slower · gold / orange: faster (60+ saturated)\nOne center speed per local cross-section"
+        elif section:
+            color = "Blue: slower / Red: faster (60+ saturated)\nOne center speed per local cross-section"
+        else:
+            color = "Uniform silver white; appearance only"
         self.legend.SetInput(color+"\n1.0x geometry / current particles only / "
                              + ("DOF ON" if look.dof and look.is_matte(0) else "DOF OFF"))
 
@@ -138,6 +146,26 @@ class FittedFlowView:
         camera.up = matrix[1, :3]
         camera.view_angle = float(np.degrees(2*np.arctan(ref["old_aperture_mm"]/(2*ref["camera_focal_mm"]))))
         camera.clipping_range = (.01, 200.)
+        self._set_focus(reference_style.SETTINGS["close_focal_disk"])  # selective close-up blur
+
+    def _set_focus(self, disk: float):
+        if self.style != "reference":
+            return
+        self.look.focal_disk = float(disk)
+        if self.look.dof:
+            self.look.apply()  # sets FocalDisk and an explicit FocalDistance
+
+    def set_pose(self, pose: dict):
+        """Apply one pose of the Reference V1 camera shot (reference_style.camera_pose)."""
+        camera = self.plotter.camera
+        camera.parallel_projection = False
+        camera.position = pose["position"]
+        camera.focal_point = pose["target"]
+        camera.up = pose["up"]
+        camera.view_angle = pose["view_angle"]
+        camera.clipping_range = (.01, 200.)
+        self.look.focal_disk = pose["focal_disk"]
+        self.look.refocus()
 
     def global_view(self):
         bounds = self.state.source_xyz
@@ -149,6 +177,7 @@ class FittedFlowView:
         camera.up = (0, 1, 0)
         camera.parallel_scale = 7.2
         camera.clipping_range = (.01, 200.)
+        self._set_focus(reference_style.SETTINGS["overview_focal_disk"])  # overview stays sharp
 
     def key_bindings(self) -> dict:
         b = {"F5": self.cycle_look, "F6": self.toggle_dof, "F7": self.toggle_color, "F8": self.show_bubbles,

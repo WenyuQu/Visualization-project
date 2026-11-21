@@ -8,6 +8,8 @@ the code-edited ``BUBBLE_COUNT`` with one command and a ``--count`` option:
     ulm-fittedflow view [--count 100000] [--view global]
     ulm-fittedflow export [--count 100000]
     ulm-fittedflow preview                                          # one PNG, no window
+    ulm-fittedflow film                                             # Rongxi's Reference V1 shot
+    ulm-fittedflow compare                                          # A/B/C/D comparison stills
 """
 from __future__ import annotations
 import argparse
@@ -26,7 +28,9 @@ def parser() -> argparse.ArgumentParser:
     install.add_argument("source", type=Path, help="Extracted FittedFlow package (or its app/data folder)")
     prepare = commands.add_parser("prepare", help="Generate (or verify and reuse) the 120-frame playback cache")
     prepare.add_argument("--force", action="store_true", help="Build a new cache even if a valid one exists")
-    for name, text in (("view", "Interactive window"), ("export", "1280x720 MP4"), ("preview", "Single PNG, no window")):
+    for name, text in (("view", "Interactive window"), ("export", "1280x720 MP4"), ("preview", "Single PNG, no window"),
+                       ("film", "Rongxi's Reference V1 8 s camera shot, 720p30 MP4 (live model)"),
+                       ("compare", "Matched A/B/C/D stills: release vs Reference V1 colours and focus")):
         sub = commands.add_parser(name, help=text)
         sub.add_argument("--count", type=int, default=500_000,
                          help="Expected displayed bubbles, 1-500000 (stable per-ID subset; motion unchanged)")
@@ -36,9 +40,14 @@ def parser() -> argparse.ArgumentParser:
         sub.add_argument("--live-model", action="store_true",
                          help="Simulate on the fly instead of replaying the cache (slow; no prepare needed)")
         sub.add_argument("--start-time", type=float, default=.04)
+        sub.add_argument("--style", choices=("reference", "release"), default="reference",
+                         help="reference = Rongxi's Reference V1 colours and explicit focus (default); release = Jerry's original")
         if name == "export":
             sub.add_argument("--fps", type=int, default=60)
             sub.add_argument("--frames", type=int, default=120)
+        if name == "film":
+            sub.add_argument("--fps", type=int, default=30)
+            sub.add_argument("--frames", type=int, default=240)
     return result
 
 
@@ -73,7 +82,9 @@ def run(argv: list[str] | None = None) -> int:
         return 0
     from ulmvis.fittedflow.selection import validate_count
     validate_count(args.count)
-    if args.start_time < 0 or (args.command == "export" and (args.fps <= 0 or args.frames <= 0)):
+    if args.command == "film":
+        args.live_model = True  # model time runs past the 2 s cache; Rongxi's exporter also simulates live
+    if args.start_time < 0 or (args.command in ("export", "film") and (args.fps <= 0 or args.frames <= 0)):
         raise SystemExit("Invalid time, fps or frame count")
     sampler = _sampler(args, cache_dir, inputs_dir)
     from ulmvis.rendering.plotter import configure_runtime
@@ -84,7 +95,7 @@ def run(argv: list[str] | None = None) -> int:
     plotter = pv.Plotter(off_screen=args.command != "view", window_size=(1280, 720),
                          title=f"ULMvis fitted flow | {args.count:,} moving microbubbles | Cross-section speed")
     view = FittedFlowView(plotter, sampler, start_time=args.start_time, look=args.look, dof=args.dof,
-                          view=args.view, cached=not args.live_model)
+                          view=args.view, cached=not args.live_model, style=args.style)
     try:
         if args.command == "view":
             print(f"READY: fitted flow, target {args.count:,} bubbles", flush=True)
@@ -96,6 +107,13 @@ def run(argv: list[str] | None = None) -> int:
             plotter.render()
             plotter.screenshot(str(output/"preview.png"))
             print("Saved", output/"preview.png")
+        elif args.command == "film":
+            from ulmvis.export.fittedflow_video import export_film
+            export_film(view, sampler, output, frames=args.frames, fps=args.fps, start_time=args.start_time)
+        elif args.command == "compare":
+            from ulmvis.export.fittedflow_video import export_comparison
+            export_comparison(view, output)
+            print("Saved", output/"FittedFlow_Reference_V1_Comparison.png")
         else:
             from ulmvis.export.fittedflow_video import export_video
             export_video(view, sampler, output, start_time=args.start_time, fps=args.fps, count=args.frames)
