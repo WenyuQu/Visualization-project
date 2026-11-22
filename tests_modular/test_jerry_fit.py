@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -55,15 +56,15 @@ def _run_jerry(tmp: Path, tracks: Path, centrelines: Path) -> dict:
     shutil.copytree(tracks, root/"work/tracks")
     (root/"data").mkdir()
     (root/"reports").mkdir()
-    spec = importlib.util.spec_from_file_location("jerry_prepare_flow_test", root/"scripts/prepare_flow.py")
-    module = importlib.util.module_from_spec(spec)
-    path = list(sys.path)
-    try:
-        spec.loader.exec_module(module)
-        with np.errstate(all="ignore"):
-            module.fit_model()
-    finally:
-        sys.path[:] = path
+    # His fit_pipeline writes a JSON note in Chinese with the locale's default encoding, which
+    # fails under cp1252 (English Windows). UTF-8 mode makes it locale-independent; his files
+    # stay unchanged. Run in a fresh interpreter so his sys.path / env edits stay contained.
+    code = ("import importlib.util, warnings; warnings.simplefilter('ignore'); "
+            f"spec = importlib.util.spec_from_file_location('jerry_prepare_flow', {str(root/'scripts/prepare_flow.py')!r}); "
+            "module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module); module.fit_model()")
+    done = subprocess.run([sys.executable, "-X", "utf8", "-c", code], cwd=root, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+    assert done.returncode == 0, done.stderr[-3000:]
     with np.load(root/"data/fit_input.npz") as f:
         return {k: f[k] for k in f.files}
 

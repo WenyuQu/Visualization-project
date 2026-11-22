@@ -11,9 +11,9 @@ with the shared fit_input.npz (arrays and NaN masks).
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -46,10 +46,12 @@ def run_jerry(root: Path, tracks: list[Path], centrelines: Path) -> dict:
         _place(path, root/"work/tracks"/path.name)
     (root/"data").mkdir()
     (root/"reports").mkdir()
-    spec = importlib.util.spec_from_file_location("jerry_prepare_flow", root/"scripts/prepare_flow.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    module.fit_model()
+    # UTF-8 mode: his fit_pipeline writes a Chinese JSON note with the locale encoding, which
+    # fails on non-Chinese Windows settings. His files are not changed.
+    code = ("import importlib.util; "
+            f"spec = importlib.util.spec_from_file_location('jerry_prepare_flow', {str(root/'scripts/prepare_flow.py')!r}); "
+            "module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module); module.fit_model()")
+    subprocess.run([sys.executable, "-X", "utf8", "-c", code], cwd=root, check=True)
     with np.load(root/"data/fit_input.npz") as f:
         return {k: f[k] for k in f.files}
 
