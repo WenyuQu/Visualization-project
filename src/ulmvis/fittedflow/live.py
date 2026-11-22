@@ -3,9 +3,9 @@
 His model places every bubble inside a fitted tube: centreline + radius from
 ``geometry.npz``, cross-section position (rho, theta) and Poiseuille speed
 2|Q|/(pi R^2)(1-rho^2). His ``geometry.npz`` is Rongxi's ``regularized_centerlines.npz``
-of the 15-file reference reconstruction, array for array. So for a run whose
-reconstruction gives that same file, these bubbles flow inside exactly the vessels
-drawn in the viewer. For any other run the model does not apply, and ``matches`` says so.
+of the 15-file reference reconstruction, array for array. Any other run gets its own
+``geometry.npz`` + ``fit_input.npz`` from Jerry's fit (``ulmvis.fittedflow.fit``, start-window
+stage *Fitted flow*), so the bubbles flow inside exactly the vessels drawn in the viewer.
 
 Colours, radii and section speed come from Rongxi's ``display_arrays`` (Reference V1),
 run from his own file through ``ulmvis.fittedflow.reference_style``.
@@ -25,7 +25,7 @@ DENSITY = 30000  # Jerry's lighter supported density; 500,000 needs his precompu
 def sampler(inputs_dir: Path, density: int):
     """A fresh DenseSampler (Jerry's cohorts) for exports, e.g. Rongxi's 500,000 film."""
     from .dense import DenseSampler
-    return DenseSampler(FittedInputs.load(Path(inputs_dir)), density)
+    return DenseSampler(FittedInputs.load(Path(inputs_dir), verify=False), density)
 
 
 def matches(inputs_dir: Path, centrelines: Path) -> bool:
@@ -43,7 +43,8 @@ def matches(inputs_dir: Path, centrelines: Path) -> bool:
 class LiveFittedFlow:
     def __init__(self, inputs_dir: Path, density: int = DENSITY):
         from .dense import DenseSampler
-        self._fresh = DenseSampler(FittedInputs.load(Path(inputs_dir)), density)
+        # verify=False: a run's own fit is not the release file; ``matches`` checked its geometry.
+        self._fresh = DenseSampler(FittedInputs.load(Path(inputs_dir), verify=False), density)
         self._sampler = None
         self._projection = None
         self.state = None
