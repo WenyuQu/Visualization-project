@@ -1,0 +1,3 @@
+# Teammates' original files are checked against their own SHA-256 lists, so git must not
+# change their line endings on checkout (Windows runners convert LF to CRLF otherwise).
+fitting/jerry_fit_r1/** -text

@@ -69,9 +69,12 @@ def _run_jerry(tmp: Path, tracks: Path, centrelines: Path) -> dict:
 
 
 def test_app_fit_matches_jerrys_scripts_on_his_15_file_layout(tmp_path):
+    import hashlib
     for part, digest in json.loads((app_fit.SOURCE/"SHA256.json").read_text()).items():
-        import hashlib
-        assert hashlib.sha256((app_fit.SOURCE/part).read_bytes()).hexdigest() == digest  # originals unchanged
+        # Byte-exact: .gitattributes stops git changing line endings in his folder
+        # (his prepare_flow.py mixes LF and one CRLF line, and his checksum is of that).
+        data = (app_fit.SOURCE/part).read_bytes()
+        assert hashlib.sha256(data).hexdigest() == digest, f"{part} differs from Jerry's file"
     centrelines = tmp_path/"regularized_centerlines.npz"
     _geometry(centrelines)
     tracks = tmp_path/"tracks"

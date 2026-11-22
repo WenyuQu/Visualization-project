@@ -1,6 +1,7 @@
 # D9 public-candidate allowlist: keep the full research workspace local.
 /*
 !/.gitignore
+!/.gitattributes
 !/README.md
 !/CONTRIBUTING.md
 !/pyproject.toml
