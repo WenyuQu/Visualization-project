@@ -34,6 +34,7 @@ app needs an editable install from the checkout (`-e`).
    | Part | Whose method | Code |
    |---|---|---|
    | Vessels | Rongxi's reconstruction, run unchanged | `reconstruction/` → `tubular_vessels.vtp` |
+   | Speed fit (`fit_input.npz`) | Jerry's R1 fit, his scripts kept unchanged in `fitting/jerry_fit_r1/` | `ulmvis.fittedflow.fit` (adapter, bit-identical on the same inputs) |
    | Moving bubbles | Jerry's fitted-flow model | `ulmvis.fittedflow` (port of his release, results identical) |
    | Bubble look, speed colours, film | Rongxi's Reference V1, run from his own file | `rendering/refrence_v1/app/reference_style.py`, via `ulmvis.fittedflow.reference_style` |
    | Spheres, material, lights | Jerry's release look (used by Reference V1) | `rendering/fittedflow_look.py` |
@@ -43,14 +44,13 @@ app needs an editable install from the checkout (`-e`).
      - *Fitted flow inside the vessels (Jerry's model)*, the default. Bubbles are generated
        inside each reconstructed tube and move at the Poiseuille speed of their place in the
        cross-section, so they cannot leave the vessels. Runs live at his 30,000 density
-       (`ulmvis.fittedflow.live`). It needs his model files in `assets/fittedflow/`
-       (`ulm-fittedflow install-inputs`) and his fitted speeds (`fit_input.npz`), which exist
-       only for his 15-file reference set. So it is available only for a run whose reconstruction
-       is exactly his geometry (`regularized_centerlines.npz` identical to his `geometry.npz`);
-       for other data it is greyed out with *needs Jerry's fit for this data*. Vessel segments
-       without a fitted speed (54 % of segments, about 35 % of the length) get no bubbles, as in
-       his release. The script that makes `fit_input.npz` is not in any package yet; it has been
-       requested from Jerry.
+       (`ulmvis.fittedflow.live`). The speeds come from the start-window stage *Fitted flow ·
+       Jerry's speed fit*, which runs his fit on this run's tracks and Rongxi's centrelines and
+       writes `outputs/fittedflow/geometry.npz` + `fit_input.npz`. For the 15 reference files
+       (`tracks_001`–`015`) it uses his split (fit on 001–010, 011–015 held out) and reproduces his
+       shared `fit_input.npz`; for any other set every ticked file is used for fitting. A vessel
+       segment needs at least 12 tracks to get a speed; segments without one get no bubbles (in the
+       reference set 5,336 of 11,551). Older runs show *Continue*, which runs only this stage.
      - *Observed bubbles (original data)*: every detection in the bubble MAT file, exactly where
        and when it was detected, until the same track's next detection. Nothing is interpolated,
        smoothed or simulated. It plays 50× slower than real time and loops; *Start point in the
@@ -66,8 +66,8 @@ app needs an editable install from the checkout (`-e`).
      small sideways move) and his focus schedule (close-up blur only), 240 frames at 30 fps,
      model time from 0.04 s at 0.02×. It is written to
      `exports/viewer_<session>/film_reference_v1/FittedFlow_Reference_V1_720p30.mp4` at the
-     window's size, needs the video extra (`pip install -e ".[video]"`) and only applies to the
-     reference data (his camera and Jerry's fit belong to it).
+     window's size, needs the video extra (`pip install -e ".[video]"`) and is only offered for the
+     15-file reference reconstruction, because his close-up camera belongs to it.
    - **Layers:** reconstructed vessels on/off and their opacity. The note under them says which
      track files the vessel model was built from.
    - **Click a bubble:** for Jerry's bubbles, its own Poiseuille speed, the speed at the centre of
@@ -110,7 +110,11 @@ the viewer, and closing the viewer takes you back to the start window.
   retries. You can test it without a display.
 - `ulmvis.app.launcher`: the window. Each stage runs as a separate `QProcess`.
 - `ulmvis.app.run_viewer`: the run viewer (playback window from `DepthViewer`; bubbles from Jerry's model or the observed detections; Rongxi's look).
-- `ulmvis.fittedflow.live`: Jerry's model sampled live, and the check that a run matches his geometry.
+- `ulmvis.fittedflow.live`: Jerry's model sampled live, and the check that a fit belongs to the run's geometry.
+- `ulmvis.fittedflow.fit`: Jerry's speed fit for any run (adapter of `fitting/jerry_fit_r1/`, his
+  unchanged scripts). `tests_modular/test_jerry_fit.py` runs his scripts and the adapter on the same
+  tracks and requires identical arrays. `fitting/check_jerry_fit.py --tracks <folder>` does the same on
+  the real 15 files and compares both with the shared `fit_input.npz`.
 - Tests: `tests_modular/test_launcher_pipeline.py`. `ULM_PIPELINE_TEST=1` runs the real stage
   scripts on synthetic tracks.
 

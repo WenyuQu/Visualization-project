@@ -566,7 +566,9 @@ class LauncherWindow(QMainWindow):
                                dataset=config.path("dataset"),
                                vessel_note=self._vessel_note(run),
                                centrelines=run/pipeline.CENTRELINES,
-                               fitted_inputs=self.workspace/"assets"/"fittedflow" if self.workspace else None)
+                               fitted_inputs=(run/pipeline.FITTED_FLOW if (run/pipeline.FITTED_FLOW/"fit_input.npz").is_file()
+                                              else self.workspace/"assets"/"fittedflow" if self.workspace else None),
+                               reference_inputs=self.workspace/"assets"/"fittedflow" if self.workspace else None)
             write_json(session/"config.json", config.values)
         except Exception as error:  # show any loading problem instead of closing the launcher
             QMessageBox.critical(self, "Cannot open viewer", f"{type(error).__name__}: {error}")

@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "checks": {
+    "peak_array_exact": true,
+    "reference_array_exact": true,
+    "geometry_median_exact": true,
+    "nan_mask_matches_training_count": true
+  },
+  "total_segments": 11551,
+  "fitted_segments": 5336,
+  "nan_segments": 6215,
+  "source_files_unchanged": true,
+  "raw_mat_extraction_rerun": "NOT RUN",
+  "arbitrary_dataset_adapter": "NOT PROVIDED / NOT VALIDATED",
+  "python": "3.14.0 (tags/v3.14.0:ebf955d, Oct  7 2025, 10:15:03) [MSC v.1944 64 bit (AMD64)]",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "reference_fit_sha256": "6c0f66f3f25cb47998df3023a7cc8b2e726047dd67b70ce6b4f25cedb14ca03f"
+}

@@ -85,6 +85,8 @@ TUBULAR = {"estimate_support_radii": (.05, "Estimating radii"), "radius_statisti
            "tube_surface": (.82, "Extracting tube surface"), "tube_topology": (.9, "Checking topology"),
            "complete": (1., "Tube model complete")}
 _FLOW_FRAME = re.compile(r"Prepared scientific frame (\d+)/(\d+)")
+_FIT_FILE = re.compile(r"Fitted flow (\d+)/(\d+): (\S+)")
+FITTED_FLOW = "outputs/fittedflow"  # Jerry's fit for this run: geometry.npz + fit_input.npz
 
 
 class ProgressParser:
@@ -121,6 +123,12 @@ class ProgressParser:
                 fraction, message = table[name]
                 return Progress(fraction, message)
             return Progress()
+        if stage == "fit":
+            match = _FIT_FILE.search(line)
+            if match:
+                done, total, name = int(match.group(1)), int(match.group(2)), match.group(3)
+                return Progress(.95*done/total, f"Fitting flow from {name} ({done}/{total})")
+            return Progress()
         if stage == "flow":
             match = _FLOW_FRAME.search(line)
             if match:
@@ -146,12 +154,14 @@ STAGES = (
     Stage("full_space", "Reconstruction 1/3 · density segmentation", 40, "outputs/full_space_20um/assets/reconstruction_report.json"),
     Stage("continuous", "Reconstruction 2/3 · connected network", 15, "outputs/no_scale_no_cap/assets/reconstruction_report.json"),
     Stage("tubular", "Reconstruction 3/3 · tube model", 20, "outputs/no_scale_no_cap/assets/tubular_report.json"),
+    Stage("fit", "Fitted flow · Jerry's speed fit", 12, FITTED_FLOW+"/fit_report.json"),
     Stage("preprocess", "Playback 1/3 · load tracks (observed bubbles)", 5, "outputs/ulmvis/tracks/manifest.json"),
     Stage("analyse", "Playback 2/3 · timeline", 10, "outputs/ulmvis/analysis/manifest.json"),
     Stage("flow", "Playback 3/3 · timeline frames", 8, "outputs/ulmvis/scene/manifest.json"),
 )
 BY_KEY = {stage.key: stage for stage in STAGES}
-_OUTPUTS = {"full_space": ("outputs/full_space_20um", "outputs/no_scale_no_cap"),
+_OUTPUTS = {"full_space": ("outputs/full_space_20um", "outputs/no_scale_no_cap", FITTED_FLOW),
+            "continuous": (FITTED_FLOW,), "tubular": (FITTED_FLOW,), "fit": (FITTED_FLOW,),
             "preprocess": ("outputs/ulmvis/tracks", "outputs/ulmvis/analysis", "outputs/ulmvis/scene"),
             "analyse": ("outputs/ulmvis/analysis", "outputs/ulmvis/scene"), "flow": ("outputs/ulmvis/scene",)}
 
@@ -171,8 +181,8 @@ def pending(run: Path) -> list[Stage]:
 def command(run: Path, stage: str) -> list[str]:
     """Command line of one stage. Moves partial output of a failed earlier attempt aside."""
     python = sys.executable
-    if stage == "prepare":
-        return [python, "-m", "ulmvis.app.pipeline", "prepare", str(run)]
+    if stage in ("prepare", "fit"):
+        return [python, "-m", "ulmvis.app.pipeline", stage, str(run)]
     if stage in ("full_space", "continuous", "tubular"):
         script = checkout_root()/"reconstruction"/f"rebuild_{stage}.py"
         result = [python, str(script), "--root", str(run)]
@@ -330,12 +340,20 @@ def prepare_tracks(run: Path, report: Callable[[dict], None] = lambda e: print(j
     (folder/".complete").write_text(now(), encoding="utf-8")
 
 
+def fit_flow(run: Path) -> None:
+    """Jerry's R1 fit on this run's tracks and Rongxi's centrelines (ulmvis.fittedflow.fit)."""
+    from ulmvis.fittedflow.fit import fit_run
+    run = Path(run)
+    tracks = sorted((run/"tracks").glob("*.mat"))
+    fit_run(tracks, run/CENTRELINES, run/FITTED_FLOW, report=lambda m: print(m, flush=True))
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if len(args) != 2 or args[0] != "prepare":
-        print("usage: python -m ulmvis.app.pipeline prepare <run folder>", file=sys.stderr)
+    if len(args) != 2 or args[0] not in ("prepare", "fit"):
+        print("usage: python -m ulmvis.app.pipeline prepare|fit <run folder>", file=sys.stderr)
         return 2
-    prepare_tracks(Path(args[1]))
+    (prepare_tracks if args[0] == "prepare" else fit_flow)(Path(args[1]))
     return 0
 
 

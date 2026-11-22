@@ -1,0 +1,27 @@
+{
+  "tracks_directory": "tracks",
+  "window_seconds": 0.01,
+  "max_rho": 0.85,
+  "min_train_tracks": 12,
+  "min_test_tracks": 5,
+  "training_files": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "test_files": [
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "temporal_flow_enabled": false
+}

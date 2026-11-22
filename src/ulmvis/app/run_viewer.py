@@ -92,7 +92,8 @@ def _spin(low, high, value, step, decimals=2, suffix=""):
 class RunViewer(DepthViewer):
     def __init__(self, assets, *, session: Path, vessel_mesh: Path, initial_frame: int = 0, run_name: str = "",
                  dataset: Path | None = None,
-                 vessel_note: str = "", centrelines: Path | None = None, fitted_inputs: Path | None = None):
+                 vessel_note: str = "", centrelines: Path | None = None, fitted_inputs: Path | None = None,
+                 reference_inputs: Path | None = None):
         self.vessel_note = vessel_note
         self.run_ready = False  # the base class calls our overrides before the new panel exists
         self.show_history = False
@@ -104,11 +105,13 @@ class RunViewer(DepthViewer):
         if dataset is not None and (Path(dataset)/"manifest.json").is_file():
             from ulmvis.data.dataset import load_dataset
             self.observed = ObservedTracks(load_dataset(Path(dataset)))
-        # Jerry's fitted-flow model: bubbles generated inside the tubes. Only for a run whose
-        # reconstruction is exactly his geometry (the 15-file reference set); built on first use.
+        # Jerry's fitted-flow model: bubbles generated inside the tubes, with this run's own fit
+        # (start-window stage *Fitted flow*) or his shared file for the reference set; built on first use.
         from ulmvis.fittedflow.live import matches
         self.fitted_inputs = Path(fitted_inputs) if fitted_inputs is not None else None
         self.fitted_ok = bool(self.fitted_inputs and centrelines and matches(self.fitted_inputs, Path(centrelines)))
+        # Rongxi's film uses his fixed close-up camera, which belongs to the reference reconstruction.
+        self.reference_data = bool(reference_inputs and centrelines and matches(Path(reference_inputs), Path(centrelines)))
         self.fitted = None
         self._fit_arrays = None
         self.source_mode = "fitted" if self.fitted_ok else "observed"
@@ -268,7 +271,7 @@ class RunViewer(DepthViewer):
         self.bubble_group = QButtonGroup(self)
         from ulmvis.fittedflow.live import DENSITY
         fitted_title = f"Fitted flow inside the vessels (Jerry's model)  ·  ≈{DENSITY:,}"
-        options = [("fitted", fitted_title if self.fitted_ok else fitted_title+"  (needs Jerry's fit for this data)",
+        options = [("fitted", fitted_title if self.fitted_ok else fitted_title+"  (run the Fitted flow stage)",
                     self.fitted_ok),
                    ("observed", "Observed bubbles (original data)"
                     + (f"  ·  avg {self.observed.mean_at_once():,.0f}" if self.observed is not None else ""),
@@ -326,9 +329,10 @@ class RunViewer(DepthViewer):
         self.perspective_box.toggled.connect(self.set_perspective)
         v.addWidget(self.perspective_box)
         self.film_button = QPushButton("Export film (Rongxi's Reference V1)")
-        self.film_button.setToolTip("His 8 s shot: overview → push-in → his close-up, 500,000 bubbles, 720p30")
+        self.film_button.setToolTip("His 8 s shot: overview → push-in → his close-up, 500,000 bubbles, 720p30. "
+                                    "His camera belongs to the 15-file reference reconstruction.")
         self.film_button.clicked.connect(self.export_film)
-        self.film_button.setEnabled(self.fitted_ok)
+        self.film_button.setEnabled(self.fitted_ok and self.reference_data)
         v.addWidget(self.film_button)
 
         v.addWidget(_section("Layers"))
@@ -432,18 +436,26 @@ class RunViewer(DepthViewer):
             self.source_hint.setText(
                 "Jerry's fitted-flow model (the method in his FittedFlow release and Rongxi's Reference V1). "
                 "Bubbles are generated inside each reconstructed tube and move at the Poiseuille speed of their "
-                "place in the cross-section. Vessel segments without a fitted speed in his fit_input.npz get no "
-                "bubbles. Synthetic display density, not a measured bubble count.")
+                "place in the cross-section, using speeds fitted from this run's tracks with Jerry's fit. "
+                f"{self._fit_text()}Synthetic display density, not a measured bubble count.")
         elif not self.fitted_ok:
             self.source_hint.setText(
-                "Jerry's model needs his fitted speeds (fit_input.npz) for this data; they exist only for his "
-                "15-file reference set, so only the recorded detections are shown. "
-                + self._observed_text())
+                "Jerry's fitted speeds for this run are missing: open the run in the start window and "
+                "continue it to run the *Fitted flow* stage. " + self._observed_text())
         else:
             self.source_hint.setText(self._observed_text())
         if observed:
             self._offset_text()
         self._color_hint()
+
+    def _fit_text(self) -> str:
+        try:
+            with np.load(self.fitted_inputs/"fit_input.npz") as f:
+                peak = f["fitted_peak"]
+            return (f"{int(np.isfinite(peak).sum()):,} of {len(peak):,} vessel segments have a fitted speed "
+                    "(at least 12 tracks); the others get no bubbles. ")
+        except (OSError, KeyError, ValueError):
+            return ""
 
     def _observed_text(self) -> str:
         o = self.observed
@@ -577,7 +589,7 @@ class RunViewer(DepthViewer):
     def export_film(self):
         """Rongxi's make_movie: 500,000 of Jerry's bubbles, his camera_path, 240 frames at 30 fps."""
         from PySide6.QtWidgets import QMessageBox, QProgressDialog
-        if not self.fitted_ok:
+        if not (self.fitted_ok and self.reference_data):
             return
         try:
             import imageio.v2 as imageio

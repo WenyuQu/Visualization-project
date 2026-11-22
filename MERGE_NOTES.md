@@ -108,3 +108,8 @@ not need Jerry's Windows bundle. Display only; the fitted model is unchanged. De
   keep-inside fix, direction/density views, trails) was removed. Jerry's model needs his
   `fit_input.npz`, which exists only for the 15-file reference set; the fitting script has been
   requested from him.
+- Jerry's fitting source (`Fit_Source_Handoff_20261121`) is kept unchanged in `fitting/jerry_fit_r1/`
+  (checksums in its SHA256.json). `ulmvis.fittedflow.fit` adapts it for any track set and is a new
+  start-window stage, so Jerry's bubbles now work for every run. On synthetic tracks the adapter and
+  his scripts give bit-identical arrays; the raw-MAT check on the real 15 files is
+  `python fitting/check_jerry_fit.py --tracks <folder>`.
