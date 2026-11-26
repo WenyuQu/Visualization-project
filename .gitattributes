@@ -1,3 +1,10 @@
 # Teammates' original files are checked against their own SHA-256 lists, so git must not
 # change their line endings on checkout (Windows runners convert LF to CRLF otherwise).
 fitting/jerry_fit_r1/** -text
+# Reproduce the portable launcher's CRLF and the source files' original line endings.
+rendering/rat_brain_viewer/app/** text eol=lf
+rendering/rat_brain_viewer/app/dataset_spec.json text eol=crlf
+rendering/rat_brain_viewer/app/launch.py text eol=crlf
+rendering/rat_brain_viewer/app/packing.py text eol=crlf
+rendering/rat_brain_viewer/app/prepare_local.py text eol=crlf
+rendering/rat_brain_viewer/START_VIEWER.cmd text eol=crlf

@@ -1,0 +1,11 @@
+/*
+!/.gitignore
+!/README.md
+!/START_VIEWER.cmd
+!/app/
+/app/*
+!/app/*.py
+!/app/*.cpp
+!/app/*.h
+!/app/*.hlsl
+!/app/dataset_spec.json
