@@ -6,6 +6,8 @@ MAT tracks → density segmentation (`full-space`) → connected network (`conti
 The scripts are unchanged from Rongxi's version; see `README_zh.md` for his full
 notes in Chinese.
 
+The [Jerman (Wenyu) reconstruction](jerman_vesselvio/README.md) accepts 3D microbubble tracks and exports a segmented lumen, centerlines, a vascular graph, and apparent branch diameters. Its installation instructions use a dedicated Python 3.12 environment.
+
 ## Install
 
 From the repository root, in the project's Python 3.14 environment:
