@@ -112,12 +112,16 @@ def assemble(spec, blocks, cache):
     frames=np.r_[0,np.cumsum(counts)]
     out=np.empty(int(frames[-1]),dtype=POINT)
     cursors=frames[:-1].copy()
+    log_limit = np.float32(np.log1p(40.0))
     for number,path in enumerate(blocks,1):
         with np.load(path) as z:
             xyz,off,f=z['xyz'],z['offset'],z['frame']
         hue,_,_=track_hues(xyz,off,np.diff(off),spec['reference'])
         support=map_coordinates(field,((xyz-edge)/spacing-.5).T,order=1,mode='nearest')
-        support=np.rint(255*np.minimum(1,np.log1p(support)/np.log1p(40.))).astype('u1')
+        # The reference NumPy 1.x calculation scaled this float32 map in float32.
+        # An implicit float64 divisor in NumPy 2.x changes rounding at half steps.
+        level = np.minimum(np.float32(1), np.log1p(support) / log_limit)
+        support = np.rint(np.float32(255) * level).astype('u1')
         store_block(out,cursors,xyz,off,f,hue,support,number)
     np.testing.assert_array_equal(cursors,frames[1:])
     del field

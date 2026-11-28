@@ -1,7 +1,10 @@
 /*
 !/.gitignore
 !/README.md
+!/README.txt
 !/START_VIEWER.cmd
+!/build_windows.py
+!/requirements-win-py314.txt
 !/app/
 /app/*
 !/app/*.py

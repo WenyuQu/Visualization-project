@@ -4,7 +4,7 @@
 
 **科学范围：动画由真实轨迹生成，但不是同步实测的 4D 生理血流回放。** 以下提供中文快速启动步骤；后文保留完整英文功能与开发说明。
 
-**大鼠脑实测微泡查看器（Windows x64）** 支持逐文件回放和同一微泡的帧间插值，英文界面。使用本地的 168 个 MAT 文件。[下载 Windows 版](https://github.com/WenyuQu/Visualization-project/releases/tag/rat-brain-viewer-2026.11.26) · [查看源码和运行说明](rendering/rat_brain_viewer/README.md)
+**大鼠脑实测微泡查看器（Windows x64，Python 3.14.10）** 支持逐文件回放和同一微泡的帧间插值，英文界面。使用本地的 168 个 MAT 文件。[下载 Windows 版](https://github.com/WenyuQu/Visualization-project/releases/tag/rat-brain-viewer-2026.11.28-py314) · [查看源码和运行说明](rendering/rat_brain_viewer/README.md)
 
 ## 中文快速启动
 

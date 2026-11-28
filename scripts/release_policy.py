@@ -14,7 +14,7 @@ DENIED_SUFFIXES={".pyc",".pyo",".npz",".npy",".mat",".zip",".mp4",".h5",".hdf5",
 
 
 RAT_BRAIN_DIR = Path("rendering/rat_brain_viewer")
-RAT_BRAIN_ENTRIES = {".gitignore", "README.md", "START_VIEWER.cmd"}
+RAT_BRAIN_ENTRIES = {".gitignore", "README.md", "START_VIEWER.cmd", "README.txt", "build_windows.py", "requirements-win-py314.txt"}
 RAT_BRAIN_SOURCE_SUFFIXES = {".py", ".cpp", ".h", ".hlsl"}
 
 
