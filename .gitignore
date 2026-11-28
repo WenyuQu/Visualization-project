@@ -100,3 +100,21 @@ outputs/
 *.local.json
 !/ULMvis_Zifei_version_20261028/
 /assets/
+
+# Wenyu's command-line source package. Input acquisitions and output directories stay local.
+/reconstruction/jerman_vesselvio/**
+!/reconstruction/jerman_vesselvio/.gitattributes
+!/reconstruction/jerman_vesselvio/README.md
+!/reconstruction/jerman_vesselvio/SOURCES.md
+!/reconstruction/jerman_vesselvio/SHA256SUMS.txt
+!/reconstruction/jerman_vesselvio/requirements.txt
+!/reconstruction/jerman_vesselvio/reconstruct.py
+!/reconstruction/jerman_vesselvio/core/
+!/reconstruction/jerman_vesselvio/core/*.py
+!/reconstruction/jerman_vesselvio/examples/
+!/reconstruction/jerman_vesselvio/examples/make_demo.py
+!/reconstruction/jerman_vesselvio/third_party/
+!/reconstruction/jerman_vesselvio/third_party/VesselVio/
+!/reconstruction/jerman_vesselvio/third_party/VesselVio/LICENSE
+!/reconstruction/jerman_vesselvio/third_party/VesselVio/library/
+!/reconstruction/jerman_vesselvio/third_party/VesselVio/library/*.py

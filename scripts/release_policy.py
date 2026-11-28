@@ -3,6 +3,11 @@ from pathlib import Path
 
 ROOT_FILES={"README.md","CONTRIBUTING.md","pyproject.toml",".gitignore","MANIFEST.in"}
 TREES=("src/ulmvis/","configs/ulmvis/","tests_modular/",".github/","requirements/")
+JERMAN_DIR = "reconstruction/jerman_vesselvio"
+JERMAN_FILES = {
+    ".gitattributes", "README.md", "SOURCES.md", "SHA256SUMS.txt", "requirements.txt",
+    "reconstruct.py", "examples/make_demo.py", "third_party/VesselVio/LICENSE",
+}
 DOCS={"architecture.md","developer_guide.md","dataset_guide.md","rendering_guide.md","scientific_scope.md",
       "licensing.md","codebase_inventory.md","codebase_inventory.json","legacy_experiments.md","regression_results.md",
       "github_handoff.md","github_file_audit.md","assets/ATTRIBUTION.md","assets/stable_global.png","assets/stable_closeup.png"}
@@ -16,6 +21,11 @@ DENIED_SUFFIXES={".pyc",".pyo",".npz",".npy",".mat",".zip",".mp4",".h5",".hdf5",
 def candidate(relative:str)->bool:
     p=Path(relative)
     if p.suffix.lower() in DENIED_SUFFIXES or "__pycache__" in p.parts or any(part.endswith(".egg-info") for part in p.parts):return False
+    if relative.startswith(JERMAN_DIR + "/"):
+        name = relative[len(JERMAN_DIR) + 1:]
+        return name in JERMAN_FILES or (
+            p.suffix == ".py" and name.rpartition("/")[0] in {"core", "third_party/VesselVio/library"}
+        )
     if relative in ROOT_FILES:return True
     if relative.startswith(TREES):return True
     if relative.startswith("docs/") and relative[5:] in DOCS:return True
@@ -24,6 +34,6 @@ def candidate(relative:str)->bool:
 
 def candidates(root:Path)->list[Path]:
     paths=[root/name for name in ROOT_FILES if (root/name).is_file()]
-    for tree in ("src/ulmvis","configs/ulmvis","tests_modular",".github","requirements","docs","scripts"):
+    for tree in ("src/ulmvis","configs/ulmvis","tests_modular",".github","requirements","docs","scripts",JERMAN_DIR):
         paths.extend(p for p in (root/tree).rglob("*") if p.is_file() and candidate(p.relative_to(root).as_posix()))
     return sorted(set(paths))
