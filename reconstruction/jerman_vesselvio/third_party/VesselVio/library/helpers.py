@@ -23,7 +23,8 @@ from time import perf_counter as pf
 import numpy as np
 import pyvista as pv
 
-from matplotlib.cm import get_cmap
+# Modified 2026-11-28 to use Matplotlib's current colormap registry.
+from matplotlib import colormaps
 from PyQt5.QtGui import QPalette
 from PyQt5.QtWidgets import QFileDialog
 
@@ -436,7 +437,7 @@ def prep_opacity_update(p2):
 
 
 def get_colortable(colormap):
-    cmap = get_cmap(colormap)
+    cmap = colormaps.get_cmap(colormap)
     ctable = cmap(np.linspace(0, 1, 256)) * 255
     ctable = ctable.astype(np.uint8)
     return ctable

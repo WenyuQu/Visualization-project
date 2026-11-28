@@ -1,4 +1,5 @@
 """Multiscale Jerman response used by the sqrt-vote reconstruction."""
+from contextlib import ExitStack
 import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -96,13 +97,15 @@ def input_histogram(votes):
     return hist, float(np.percentile(tail, 90))
 
 
-def enhance(votes, directory, clip, sqrt_density):
-    result = np.lib.format.open_memmap(directory/"vesselness.npy", "w+", dtype=np.float32, shape=votes.shape)
+def enhance(votes, result, directory, clip, sqrt_density):
     maxima = []
     slabs = [(a, min(a+32,len(votes))) for a in range(0,len(votes),32)]
-    with TemporaryDirectory(dir=directory, prefix="hessian_work_") as scratch:
-        paths = [Path(scratch)/f"lambda{i}.bin" for i in (2,3)]
-        maps = [np.memmap(p, mode="w+", dtype="f4", shape=votes.shape) for p in paths]
+    with TemporaryDirectory(dir=directory, prefix="hessian_work_") as scratch, ExitStack() as files:
+        maps = []
+        for i in (2, 3):
+            mapped = np.memmap(Path(scratch)/f"lambda{i}.bin", mode="w+", dtype="f4", shape=votes.shape)
+            files.callback(mapped._mmap.close)
+            maps.append(mapped)
         for scale in SCALES:
             tic = perf_counter()
             peak = 0.
@@ -117,14 +120,11 @@ def enhance(votes, directory, clip, sqrt_density):
             result.flush()
             maxima.append(peak)
             print(f"sigma {scale} voxels complete; global curvature {peak:.6g}, {perf_counter()-tic:.1f} s", flush=True)
-        for mapped in maps:
-            mapped._mmap.close()
     peak = float(result.max())
     if peak <= 0:
-        return result, maxima, peak
+        return maxima, peak
     for start, stop in slabs:
         section = result[start:stop]
         section /= peak
         section[section < 0.01] = 0
-    result.flush()
-    return result, maxima, peak
+    return maxima, peak

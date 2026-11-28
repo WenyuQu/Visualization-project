@@ -6,19 +6,19 @@ Give the program a set of 3D trajectories to reconstruct a native lumen surface,
 
 ## Install and run
 
-The reference environment is 64-bit Windows, CPU, CPython 3.12. From a clone of this repository, open a terminal in `reconstruction/jerman_vesselvio`, the directory containing `reconstruct.py`. These PowerShell commands create a local environment and process your data.
+Tested on 64-bit Windows with standard CPython 3.14.0 and a CPU. Open PowerShell in the folder containing `reconstruct.py`. In a Git checkout this is `reconstruction/jerman_vesselvio`. Create a fresh environment for 3.14 and run the reconstruction on your trajectories.
 
 ```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe reconstruct.py "D:\data\tracks.zip" --out "reconstructed"
+py -3.14 -m venv .venv314
+.\.venv314\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv314\Scripts\python.exe reconstruct.py "D:\data\tracks.zip" --out "reconstructed"
 ```
 
 For the included small example, run these commands from the same directory.
 
 ```powershell
-.\.venv\Scripts\python.exe examples\make_demo.py demo_tracks.mat
-.\.venv\Scripts\python.exe reconstruct.py demo_tracks.mat --out demo_result
+.\.venv314\Scripts\python.exe examples\make_demo.py demo_tracks.mat
+.\.venv314\Scripts\python.exe reconstruct.py demo_tracks.mat --out demo_result
 ```
 
 The output name must be new. A new run is published after all stages finish. Data and computation stay on the local machine. Installing Python dependencies normally needs an internet connection. A whole-brain run writes several grid-sized arrays and temporary Hessian fields, so use a drive with enough free space. The installed Python environment can be reused.
@@ -30,7 +30,7 @@ The output name must be new. A new run is published after all stages finish. Dat
 * Rat-style `SL_linked` is a MATLAB v7.3 cell of linked detection structs with `x_upd` and `frame`. The reconstruction uses the original tracker's state positions in entries 1, 3, 5 (MATLAB indexing). Supply the physical scale and frame interval of your acquisition. Positions become (position − 1) × scale and times become (frame − 1) × frame interval. For the historic `rat_brain_250225` comparison the following command reproduces its grid convention. The 9 µm/native-unit scale was conditional for that dataset.
 
 ```powershell
-.\.venv\Scripts\python.exe reconstruct.py "D:\data\rat_brain_250225\SL_link_vmax150" --sl-unit-um 9 --sl-frame-ms 2.5 --origin-mm 0 -0.1 -0.08 --shape 535 567 696 --out rat_reconstruction
+.\.venv314\Scripts\python.exe reconstruct.py "D:\data\rat_brain_250225\SL_link_vmax150" --sl-unit-um 9 --sl-frame-ms 2.5 --origin-mm 0 -0.1 -0.08 --shape 535 567 696 --out rat_reconstruction
 ```
 
 For other data the default grid uses finite trajectory bounds with padding. `--origin-mm` gives the lower voxel edge in physical XYZ space, half a voxel below the center of voxel zero. `--shape` and `--origin-mm` work together. All acquisitions should already be aligned to the same physical frame.
@@ -54,12 +54,12 @@ The source distribution generates VesselVio’s 150 × 150 × 150 isotropic radi
 | `native_graph.npz` | Node positions, connectivity, zero-based path offsets, centerline points (mm), tangents, cross sections and diameters. Individual unsupported section radii use NaN. |
 | `track_votes.npy`, `file_support.npy` | Independent track and acquisition counts per voxel, in XYZ array order. |
 | `vesselness.npy`, `vessel_mask.npy` | Float32 Jerman response and the final 0/1 segmented volume. |
-| `run.json` | Input hashes, grid, algorithm settings, track count, mask, mesh and graph totals. |
+| `run.json` | Python version, input hashes, grid, algorithm settings, track count, mask, mesh and graph totals. |
 
 The diameters describe the segmented lumen. A directional trajectory does not by itself establish whether a vessel is an artery or vein.
 
 ## Verification
 
-Two observed-track benchmark files were rerun with this source. The 63-track case yielded 6,129 mask voxels and the 239-track case yielded 6,456. Both cases reproduced the archived vote and response arrays, mask voxels and all native graph arrays exactly, including diameters. Both graphs contained three branches and four nodes.
+On Windows, the CPython 3.14 run reproduced the archived 3.12 reconstruction for the bundled 96-track example and two observed-track benchmark files. The benchmark masks contained 6,129 voxels for 63 tracks and 6,456 voxels for 239 tracks. In all three cases, the vote counts, Jerman response, mask, mesh vertices and faces, and all native graph arrays matched exactly, including branch diameters. Each graph contained three branches and four nodes.
 
 See [SOURCES.md](SOURCES.md) for algorithm references, upstream authors, revision and license.
