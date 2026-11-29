@@ -1,14 +1,17 @@
-"""Viewer for a launcher run: controls on the left, 3D view in the middle, timeline below.
+"""Viewer for a launcher run, laid out like the rat-brain viewer: header, 3D view, its side panel, transport.
 
 Everything shown is the group's methods:
 - vessels: Wenyu's Jerman reconstruction (``outputs/jerman/vessel_surface.vtp``);
-- bubbles: the rat-brain viewer's own code (``rendering/rat_brain_viewer``, via ``ulmvis.measured.
-  rat_playback``) on its playback cache: file order or frame overlay with each file's length and rate,
-  straight-line steps between consecutive frames of a track, track-speed and flow-direction colours on
-  the selection's own reference axis, and its clock (rates and sub-steps);
+- bubbles: the rat-brain viewer's own code (``rendering/rat_brain_viewer``, via
+  ``ulmvis.measured.rat_playback``) on its playback cache: file order or frame overlay with each file's
+  length and rate, straight-line steps between consecutive frames of a track, track-speed and
+  flow-direction colours on the selection's own reference axis, its clock, its View presets
+  (``Dataset.home``) and its depth slice;
 - styles: its Style menu, drawn by its own renderer (``ulmvis.measured.styles``) behind the vessels.
-*Spheres* (the default) keeps the earlier look: the release's sphere bubbles, lights and display radii
-(``reference_bubbles``), placed and coloured by the rat-brain viewer's code.
+*Spheres (as before)* keeps the earlier look: the release's sphere bubbles, lights and display radii
+(``reference_bubbles``), placed and coloured by the rat-brain viewer's code. Its window and style sheet
+are followed; the app adds the vessel layer, a foldable *Track bubble* section, *Save screenshot* and
+*Export film* (``ulmvis.measured.film``).
 """
 from __future__ import annotations
 import math
@@ -17,60 +20,62 @@ from time import perf_counter
 
 import numpy as np
 from PySide6.QtCore import QEvent, Qt, QTimer
-from PySide6.QtGui import QImage, QKeySequence, QPixmap, QShortcut
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel,
-                               QMainWindow, QPushButton, QRadioButton, QScrollArea, QSlider, QVBoxLayout, QWidget)
+from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
+                               QProgressDialog, QPushButton, QScrollArea, QSizePolicy, QSlider, QStackedWidget,
+                               QToolButton, QVBoxLayout, QWidget)
 
 from ulmvis.fittedflow.coloring import CONFIG as RELEASE
 from ulmvis.measured.rat_playback import DEFAULT_RATE, DIRECTION, DIRECTION_NAMES, RATES, substeps
-from ulmvis.measured.styles import DEPTH_SLICE_MM, LOOKS
+from ulmvis.measured.styles import LOOKS
 
+COLOUR_NAMES = {"direction": "Flow direction", "speed": "Track speed"}  # its viewer.COLOUR_NAMES
+# Its viewer.MODES; a selection (every app run) shows "Full view" for "Whole brain", as its viewer does.
+MODES = {"side": "Full view (side)", "front": "Full view (front)", "detail": "Gold/blue close-up"}
+# Its viewer.STYLES, plus the app's foldable section and progress dialog.
 STYLE = """
-QWidget { background:#0E141B; color:#E6EDF3; font-size:13px; }
-QWidget#Header, QWidget#Timeline { background:#141C26; }
-QWidget#Header { border-bottom:1px solid #263241; } QWidget#Timeline { border-top:1px solid #263241; }
-QScrollArea#LeftScroll, QWidget#LeftPanel, QWidget#RightPanel { background:#141C26; border:none; }
-QWidget#RightPanel { border-left:1px solid #263241; }
-QLabel[role="value"] { font-size:15px; background:transparent; }
-QLabel[role="key"] { color:#A3B1C2; font-size:12px; background:transparent; }
-QScrollArea#LeftScroll { border-right:1px solid #263241; }
-QLabel#AppName { font-size:16px; font-weight:600; background:transparent; }
-QLabel[role="muted"] { color:#A3B1C2; background:transparent; }
-QLabel[role="section"] { color:#A3B1C2; font-size:11px; font-weight:600; letter-spacing:1px; padding-top:10px; background:transparent; }
-QLabel[role="hint"] { color:#A3B1C2; font-size:12px; background:transparent; }
-QRadioButton[role="mode"] { padding:9px 12px; border-radius:8px; border:1px solid transparent; background:transparent; }
-QRadioButton[role="mode"]:hover { background:#1B2531; }
-QRadioButton[role="mode"]:checked { background:rgba(90,169,255,0.16); border-color:#5AA9FF; }
-QRadioButton[role="mode"]::indicator { width:0; height:0; image:none; border:none; }
-QPushButton { background:#1B2531; border:1px solid #3A4A5C; border-radius:8px; padding:6px 12px; }
-QPushButton:hover, QPushButton:focus { border-color:#5AA9FF; }
-QPushButton#PlayButton { background:#5AA9FF; color:#0E141B; border:none; border-radius:18px; min-width:36px; min-height:36px; font-weight:600; padding:0; }
-QCheckBox { spacing:10px; padding:3px 0; background:transparent; }
-QCheckBox::indicator { width:16px; height:16px; border-radius:4px; border:1px solid #3A4A5C; background:#0E141B; }
-QCheckBox::indicator:checked { background:#5AA9FF; border-color:#5AA9FF; }
-QDoubleSpinBox, QComboBox { background:#0E141B; border:1px solid #3A4A5C; border-radius:6px; padding:4px 6px; }
-QDoubleSpinBox:disabled, QSlider:disabled, QRadioButton:disabled { color:#5d6b7c; }
-QSlider::groove:horizontal { height:4px; background:#3A4A5C; border-radius:2px; }
-QSlider::sub-page:horizontal { background:#5AA9FF; border-radius:2px; }
-QSlider::handle:horizontal { background:#E6EDF3; width:14px; height:14px; margin:-5px 0; border-radius:7px; }
+QWidget { background:#12111c; color:#ece8f3; }
+QFrame#panel { background:#1b1927; border:1px solid #373244; border-radius:10px; }
+QFrame#panel QLabel, QFrame#panel QWidget#clear, QFrame#panel QCheckBox { background:transparent; }
+QScrollArea#panelScroll, QScrollArea#panelScroll > QWidget > QWidget { background:transparent; border:none; }
+QLabel#title { font-size:26px; font-weight:600; }
+QLabel#sub, QLabel#help { color:#bdb3c6; font-size:13px; }
+QLabel#section { color:#bbafc9; font-size:13px; font-weight:600; }
+QLabel#readout { color:#f4edf6; font-size:18px; font-weight:600; }
+QLabel#key { color:#bdb3c6; font-size:12px; }
+QPushButton, QComboBox { background:#242130; border:1px solid #443e51;
+                         border-radius:6px; padding:6px 12px; min-height:19px; }
+QPushButton:hover, QComboBox:hover { background:#343042; border-color:#686077; }
+QPushButton:checked { background:#493c28; color:#ffe197; border-color:#947644; }
+QPushButton#play { background:#f1cd83; color:#211b14; border:0; font-weight:600; }
+QPushButton#play:hover { background:#ffe0a2; }
+QPushButton:focus, QComboBox:focus { border:1px solid #c5a76d; }
+QToolButton#fold { background:transparent; border:none; color:#bbafc9; font-size:13px; font-weight:600; padding:2px 0; }
+QSlider::groove:horizontal { height:5px; border-radius:2px; background:#393344; }
+QSlider::sub-page:horizontal { background:#b89153; border-radius:2px; }
+QSlider::handle:horizontal { background:#ffdf9e; width:13px; margin:-5px 0; border-radius:6px; }
+QCheckBox::indicator { width:15px; height:15px; border-radius:4px; border:1px solid #443e51; background:#242130; }
+QCheckBox::indicator:checked { background:#b89153; border-color:#b89153; }
+QToolTip { background:#302b3e; color:#f8f1fb; padding:4px; border:1px solid #655971; }
 """
+INSPECT_KEYS = ("Track", "File", "Frame", "Position (mm)", "Shown", "Track speed", "Direction", "Track length")
 
 
-def _section(text: str) -> QLabel:
-    label = QLabel(text.upper())
-    label.setProperty("role", "section")
-    return label
+def label(text: str = "", kind: str | None = None) -> QLabel:  # its viewer.label
+    item = QLabel(text)
+    if kind:
+        item.setObjectName(kind)
+    return item
 
 
-def _hint(text: str = "") -> QLabel:
-    label = QLabel(text)
-    label.setProperty("role", "hint")
-    label.setWordWrap(True)
-    return label
-
-
-def _rate_text(rate: float) -> str:
-    return f"{rate:.3f}×" if rate == .025 else f"{rate:.2f}×"  # as the rat-brain viewer
+def apply_camera(camera, shot) -> None:
+    """Its orthographic Camera (centre, axes: right, up, towards the viewer; field height) on a VTK camera."""
+    center, axes = np.asarray(shot.center, float), np.asarray(shot.axes, float)
+    camera.parallel_projection = True
+    camera.focal_point = center
+    camera.position = center+axes[2]*max(4*float(shot.height), 1.)
+    camera.up = axes[1]
+    camera.parallel_scale = float(shot.height)/2
 
 
 class RunViewer(QMainWindow):
@@ -79,46 +84,52 @@ class RunViewer(QMainWindow):
         import pyvista as pv
         from pyvista.plotting.themes import Theme
         from pyvistaqt import QtInteractor
+        from ulmvis.measured.rat_playback import RatPlayback
         from ulmvis.rendering.reference_bubbles import ReferenceBubbles, apply_release_lights
         self.closed = False
         self.session = Path(session)
         self.session.mkdir(parents=True, exist_ok=True)
-        self.vessel_note = vessel_note
-        from ulmvis.measured.rat_playback import RatPlayback
+        self.vessel_note, self.run_name = vessel_note, run_name
+        self.vessel_mesh_path = Path(vessel_mesh)
         try:
             self.data = RatPlayback(measured)
         except ImportError as error:
             raise RuntimeError(f"The rat-brain viewer's code needs numba and opencv-python-headless ({error.name} is "
                                "missing): pip install -e \".[viewer]\"") from error
-        self.ordered = True  # File order (the rat-brain viewer's default) or Frame overlay
+        meta = self.data.data.meta
+        inputs = meta.get("inputs", [])
+        self.track_clock = any(row.get("kind") == "tracks" for row in inputs)
+        self.slab_depth = float(meta["reference"]["half_depth"])  # its viewer.slab_depth
+        self.ordered = True  # its default: File order
         self.position, self.phase = 1, 0.
         self.last_block = 0
         self.rate = DEFAULT_RATE
+        self.steps = 2
         self.playing = False
-        self.color_mode = "speed"  # its startup colour: Track speed
+        self.color_mode = "speed"
+        self.mode = "side"
+        self.depth_slice = False
         self.selected: int | None = None
-        self._rows = None  # its POINT records shown now
-        self._source = None
+        self._rows, self._source = None, None
         self._xyz = np.zeros((0, 3))
         self._moving = np.zeros(0, bool)
-        # The rat-brain viewer's styles (None = Spheres, as before).
-        self.look, self.light, self.depth_slice = None, "left", False
+        self._shown = np.zeros(0, bool)
+        self.look, self.light = None, "left"  # None = Spheres (as before)
         self.styles, self.styles_note = None, ""
         try:
             from ulmvis.measured.styles import RatStyles
             self.styles = RatStyles(self.data)
-        except Exception as error:  # show the reason; Spheres still work
+        except Exception as error:  # Spheres still work
             self.styles_note = f"Its renderer could not start: {type(error).__name__}: {error}"
         self._style_key = None
         self._texture = None
+        self._style_count = None
         self.setWindowTitle(f"ULMvis | {run_name or 'run'} | Vessels + measured bubbles")
-        self.resize(1800, 1120)
+        self.resize(1500, 920)
 
-        central = QWidget(self)
-        self.setCentralWidget(central)
         theme = Theme()
         theme.background, theme.font.color = "black", "white"
-        self.plotter = QtInteractor(central, auto_update=False, off_screen=False, theme=theme, lighting="none")
+        self.plotter = QtInteractor(None, auto_update=False, off_screen=False, theme=theme, lighting="none")
         self.plotter.setAcceptDrops(False)
         self.plotter.enable_trackball_style()
         self.plotter.iren.clear_key_event_callbacks()
@@ -132,280 +143,294 @@ class RunViewer(QMainWindow):
                                             color="white", style="wireframe", line_width=1.5, lighting=False,
                                             name="selected_bubble", reset_camera=False)
         self.marker.SetVisibility(False)
-        # As before: the release's sphere bubbles and its three camera lights (Rongxi's Reference V1 layer).
-        self.ref = ReferenceBubbles(self.plotter)
+        self.ref = ReferenceBubbles(self.plotter)  # Spheres: the release look, as before
         apply_release_lights(self.plotter)
         prop = self.vessel_actor.prop  # tuned for one headlight; the three camera lights give ~3.9x
         prop.diffuse, prop.specular = .75/3.9, .1/3.9
         self.plotter.set_background(RELEASE["background"])
-        bounds = np.c_[np.asarray(self.vessel_mesh.bounds[::2]), np.asarray(self.vessel_mesh.bounds[1::2])]
-        world = np.asarray(self.data.data.meta["world_bounds"], float)  # its bounds of every source position
-        bounds[:, 0] = np.minimum(bounds[:, 0], world[0])
-        bounds[:, 1] = np.maximum(bounds[:, 1], world[1])
-        self.bounds = bounds
         self._press_at = None
         self.plotter.installEventFilter(self)
         # A style picture is redrawn just before VTK renders whenever the frame or the camera changed.
         self.plotter.ren_win.AddObserver("StartEvent", self._before_render)
 
-        self._build(run_name)
+        self._build(inputs)
         self.setStyleSheet(STYLE)
         self.timer = QTimer(self)
         self.timer.setTimerType(Qt.TimerType.PreciseTimer)
-        self.timer.setInterval(6)  # as the rat-brain viewer; frames are due by time, not by tick
+        self.timer.setInterval(6)  # as its viewer; frames are due by time, not by tick
         self.timer.timeout.connect(self.tick)
-        self.fit_view()
+        # As its viewer: scrolling draws its quick preview, then full quality 100 ms after the last step.
+        self._wheeling = False
+        self.wheel_timer = QTimer(self)
+        self.wheel_timer.setSingleShot(True)
+        self.wheel_timer.setInterval(100)
+        self.wheel_timer.timeout.connect(self._wheel_settled)
+        QTimer.singleShot(0, lambda: self.home(self.mode))
         self.show_now()
-        self.set_playing(True)  # the rat-brain viewer starts playing
+        self.set_playing(True)  # its viewer starts playing
         self.timer.start()
 
-    # --- layout ------------------------------------------------------------------------
-    def _build(self, run_name: str):
-        layout = QVBoxLayout(self.centralWidget())
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        header = QWidget()
-        header.setObjectName("Header")
-        header.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        h = QHBoxLayout(header)
-        h.setContentsMargins(18, 10, 18, 10)
-        name = QLabel("ULMvis")
-        name.setObjectName("AppName")
-        run_label = QLabel(run_name)
-        run_label.setProperty("role", "muted")
-        h.addWidget(name)
-        h.addWidget(run_label)
-        h.addStretch()
+    # --- layout (its viewer.Window) ------------------------------------------------------
+    def _build(self, inputs):
+        base = QWidget()
+        self.setCentralWidget(base)
+        root = QVBoxLayout(base)
+        root.setContentsMargins(20, 15, 20, 13)
+        root.setSpacing(12)
+        header = QHBoxLayout()
+        root.addLayout(header)
+        identity = QVBoxLayout()
+        identity.setSpacing(1)
+        self.heading = label("", "title")  # not shown: controls only
+        self.heading.setVisible(False)
+        header.addLayout(identity)
+        header.addStretch()
         shot = QPushButton("Save screenshot")
         shot.clicked.connect(self.save_screenshot)
+        header.addWidget(shot)
+        self.film_button = QPushButton("Export film…")
+        self.film_button.setToolTip("One MP4 (1920 × 1080, 30 fps, 15 s): a full turn around the data, then a zoom "
+                                    "into the Gold/blue close-up. The bubbles keep playing at the chosen speed.")
+        self.film_button.clicked.connect(self.export_film)
+        header.addWidget(self.film_button)
+        header.addWidget(label("Timeline", "sub"))
+        self.timeline = QComboBox()
+        self.timeline.addItem("File order", True)
+        self.timeline.addItem("Frame overlay", False)
+        self.timeline.setToolTip("File order plays each acquisition in turn. Frame overlay aligns matching frame "
+                                 "numbers across acquisitions.")
+        self.timeline.currentIndexChanged.connect(self.change_timeline)
+        header.addWidget(self.timeline)
+        self.device = label("", "sub")
+        header.addWidget(self.device)
         self.fullscreen_button = QPushButton("Full screen")
+        self.fullscreen_button.setToolTip("F11")
         self.fullscreen_button.clicked.connect(self.toggle_fullscreen)
-        h.addWidget(shot)
-        h.addWidget(self.fullscreen_button)
-        layout.addWidget(header)
+        header.addWidget(self.fullscreen_button)
 
-        middle = QHBoxLayout()
-        middle.setSpacing(0)
-        layout.addLayout(middle, stretch=1)
+        body = QHBoxLayout()
+        body.setSpacing(13)
+        root.addLayout(body, 1)
+        body.addWidget(self.plotter, 1)
+        panel = QFrame()
+        panel.setObjectName("panel")
+        panel.setFixedWidth(276)
+        body.addWidget(panel)
+        outer = QVBoxLayout(panel)
+        outer.setContentsMargins(0, 0, 0, 0)
         scroll = QScrollArea()
-        scroll.setObjectName("LeftScroll")
+        scroll.setObjectName("panelScroll")
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        left = self._left_panel()
-        scroll.setWidget(left)
-        # Wide enough for the panel's widest control at this screen's text size (Windows scaling).
-        needed = left.minimumSizeHint().width()+scroll.verticalScrollBar().sizeHint().width()+8
-        scroll.setFixedWidth(max(310, min(needed, 600)))
-        middle.addWidget(scroll)
-        viewport = QVBoxLayout()
-        viewport.setContentsMargins(10, 10, 10, 10)
-        middle.addLayout(viewport, stretch=1)
-        viewport.addWidget(self.plotter)
-        middle.addWidget(self._inspector())
-
-        timeline = QWidget()
-        timeline.setObjectName("Timeline")
-        timeline.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        t = QVBoxLayout(timeline)
-        t.setContentsMargins(18, 8, 18, 8)
-        controls = QHBoxLayout()
-        self.play_button = QPushButton("▶")
-        self.play_button.setObjectName("PlayButton")
-        self.play_button.setToolTip("Play / pause (Space)")
-        self.play_button.clicked.connect(self.toggle_play)
-        controls.addWidget(self.play_button)
-        for text, delta in (("‹", -1), ("›", 1)):
-            button = QPushButton(text)
-            button.setFixedWidth(35)
-            button.setToolTip("Previous frame (Left)" if delta < 0 else "Next frame (Right)")
-            button.clicked.connect(lambda _=False, d=delta: self.step(d))
-            controls.addWidget(button)
-        self.slider = QSlider(Qt.Orientation.Horizontal)
-        self.slider.sliderPressed.connect(lambda: self.set_playing(False))
-        self.slider.valueChanged.connect(self._slider_changed)
-        controls.addWidget(self.slider, stretch=1)
-        self.clock = QLabel()
-        self.clock.setMinimumWidth(330)
-        controls.addWidget(self.clock)
-        self.speed_box = QComboBox()
-        for rate in RATES:
-            self.speed_box.addItem(_rate_text(rate), rate)
-        self.speed_box.setCurrentIndex(self.speed_box.findData(self.rate))
-        self.speed_box.setToolTip("Fraction of real time. At 0.025× each measured interval has six display steps. "
-                                  "Pause or use the arrow keys for measured frames.")
-        self.speed_box.currentIndexChanged.connect(self.change_rate)
-        controls.addWidget(self.speed_box)
-        t.addLayout(controls)
-        footer = QHBoxLayout()
-        self.info = QLabel()
-        footer.addWidget(self.info)
-        footer.addStretch()
-        self.legend_low, self.legend, self.legend_high = QLabel(), QLabel(), QLabel()
-        for w in (self.legend_low, self.legend, self.legend_high):
-            footer.addWidget(w)
-        t.addLayout(footer)
-        self.meaning = _hint()
-        t.addWidget(self.meaning)
-        layout.addWidget(timeline)
-        QShortcut(QKeySequence(Qt.Key.Key_Space), self, activated=self.toggle_play)
-        QShortcut(QKeySequence(Qt.Key.Key_Left), self, activated=lambda: self.step(-1))
-        QShortcut(QKeySequence(Qt.Key.Key_Right), self, activated=lambda: self.step(1))
-        self._update_slider()
-        self._set_legend()
-
-    def _left_panel(self) -> QWidget:
-        d = self.data
-        panel = QWidget()
-        panel.setObjectName("LeftPanel")
-        panel.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        v = QVBoxLayout(panel)
-        v.setContentsMargins(14, 8, 14, 14)
-        v.setSpacing(4)
-
-        v.addWidget(_section("Bubbles"))
-        v.addWidget(_hint(
-            f"Measured bubbles, run by the rat-brain viewer's code: {d.detections:,} positions in {d.tracks:,} tracks "
-            f"from {len(d.names)} file(s). While playing slowly, the step between two consecutive frames of the same "
-            "track is shown as straight-line positions; no step at a gap, a track end or a file end."))
-        v.addWidget(_section("Timeline"))
-        self.timeline_group = QButtonGroup(self)
-        for ordered, title in ((True, "File order"), (False, "Frame overlay")):
-            button = QRadioButton(title)
-            button.setProperty("role", "mode")
-            button.setProperty("ordered", ordered)
-            button.setChecked(ordered == self.ordered)
-            self.timeline_group.addButton(button)
-            v.addWidget(button)
-        self.timeline_group.buttonToggled.connect(self._timeline_clicked)
-        self.timeline_hint = _hint()
-        v.addWidget(self.timeline_hint)
+        outer.addWidget(scroll)
+        content = QWidget()
+        content.setObjectName("clear")
+        scroll.setWidget(content)
+        side = QVBoxLayout(content)
+        side.setContentsMargins(16, 17, 16, 16)
+        side.setSpacing(9)
+        side.addWidget(label("View", "section"))
+        self.views = {}
+        for mode, name in MODES.items():
+            button = QPushButton(name)
+            button.setCheckable(True)
+            button.setChecked(mode == self.mode)
+            button.clicked.connect(lambda _=False, k=mode: self.home(k))
+            side.addWidget(button)
+            self.views[mode] = button
+        side.addSpacing(5)
         row = QHBoxLayout()
-        row.addWidget(QLabel("File"))
-        self.file_picker = QComboBox()
-        for block, name in enumerate(d.names, 1):
-            self.file_picker.addItem(f"{block:03d} / {len(d.names)}  {name}")
-        self.file_picker.activated.connect(self.jump_file)
-        row.addWidget(self.file_picker, stretch=1)
-        v.addLayout(row)
-        self.file_note = _hint()
-        v.addWidget(self.file_note)
-
-        v.addWidget(_section("Colour"))
-        self.color_group = QButtonGroup(self)
-        self.color_buttons = {}
-        for key, title in (("speed", "Track speed"), ("direction", "Flow direction")):
-            button = QRadioButton(title)
-            button.setProperty("role", "mode")
-            button.setProperty("color", key)
-            button.setChecked(key == self.color_mode)
-            # The selection's own reference axis (its prepare_selection) gives every run a direction.
-            self.color_group.addButton(button)
-            self.color_buttons[key] = button
-            v.addWidget(button)
-        self.color_group.buttonToggled.connect(self._color_clicked)
-        self.color_hint = _hint()
-        v.addWidget(self.color_hint)
-
-        v.addWidget(_section("Style"))
+        row.addWidget(label("Style", "section"))
         self.style_box = QComboBox()
         self.style_box.addItem("Spheres (as before)", None)
-        for label, look in LOOKS:
-            self.style_box.addItem(label, look)
+        for name, look in LOOKS:
+            self.style_box.addItem(name, look)
         self.style_box.setEnabled(self.styles is not None)
+        self.style_box.setToolTip(self.styles_note or "Microbubble close-up shows current positions as matte particles. "
+                                  "Dimmer particles mark recent positions. Pause to compare styles on the same frame.")
         self.style_box.currentIndexChanged.connect(self.set_style)
-        v.addWidget(self.style_box)
+        row.addWidget(self.style_box, 1)
+        side.addLayout(row)
         self.lamp = QPushButton("Key light · upper left")
         self.lamp.setToolTip("Switch the key light between the upper left and upper right.")
         self.lamp.clicked.connect(self.change_light)
         self.lamp.setVisible(False)
-        v.addWidget(self.lamp)
-        self.slab_button = QPushButton("Depth slice")
-        self.slab_button.setCheckable(True)
-        self.slab_button.setToolTip("Show positions within 0.76 mm on either side of the focus. Turn off to show all depths.")
-        self.slab_button.toggled.connect(self.set_depth_slice)
-        self.slab_button.setEnabled(False)
-        v.addWidget(self.slab_button)
-        self.style_hint = _hint()
-        v.addWidget(self.style_hint)
-        self._style_hint()
+        side.addWidget(self.lamp)
+        self._colour_controls(side)
+        side.addSpacing(11)
+        self.slab = QPushButton("Depth slice")
+        self.slab.setCheckable(True)
+        self.slab.setToolTip(f"Show positions within {self.slab_depth:.3g} mm on either side of the focus. "
+                             "The vessels are not cut.")
+        self.slab.clicked.connect(self.set_depth_slice)
+        side.addWidget(self.slab)
 
-        v.addWidget(_section("Camera"))
-        grid = QGridLayout()
-        fit = QPushButton("Fit to data")
-        fit.clicked.connect(self.fit_view)
-        grid.addWidget(fit, 0, 0, 1, 3)
-        for col, name in enumerate(("Front", "Side", "Top")):
-            button = QPushButton(name)
-            button.clicked.connect(lambda _=False, n=name: self.camera_preset(n))
-            grid.addWidget(button, 1, col)
-        v.addLayout(grid)
-        self.perspective_box = QCheckBox("Perspective")
-        self.perspective_box.toggled.connect(self.set_perspective)
-        v.addWidget(self.perspective_box)
-
-        v.addWidget(_section("Layers"))
+        side.addSpacing(6)
+        side.addWidget(label("Vessels", "section"))
         self.vessel_box = QCheckBox("Reconstructed vessels")
         self.vessel_box.setChecked(True)
+        self.vessel_box.setToolTip(self.vessel_note+f" · {self.vessel_mesh.n_cells:,} triangles")
         self.vessel_box.toggled.connect(self.set_vessels_visible)
-        v.addWidget(self.vessel_box)
+        side.addWidget(self.vessel_box)
         row = QHBoxLayout()
         self.vessel_opacity = QSlider(Qt.Orientation.Horizontal)
         self.vessel_opacity.setRange(2, 100)
         self.vessel_opacity.setValue(25)
         self.vessel_opacity.valueChanged.connect(self.set_vessel_opacity)
-        self.vessel_label = _hint("25%")
+        self.vessel_label = label("25%", "help")
         self.vessel_label.setMinimumWidth(36)
-        row.addWidget(QLabel("Opacity"))
-        row.addWidget(self.vessel_opacity, stretch=1)
+        row.addWidget(label("Opacity", "help"))
+        row.addWidget(self.vessel_opacity, 1)
         row.addWidget(self.vessel_label)
-        v.addLayout(row)
-        v.addWidget(_hint((self.vessel_note+" · " if self.vessel_note else "")
-                          + f"{self.vessel_mesh.n_cells:,} triangles · boundary of the segmented lumen"))
-        v.addStretch(1)
-        self._color_hint()
-        return panel
+        side.addLayout(row)
 
-    def _inspector(self) -> QWidget:
-        panel = QWidget()
-        panel.setObjectName("RightPanel")
-        panel.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        panel.setFixedWidth(280)
-        v = QVBoxLayout(panel)
-        v.setContentsMargins(16, 12, 16, 16)
-        v.addWidget(_section("Bubble"))
-        self.inspect_hint = _hint()
-        v.addWidget(self.inspect_hint)
+        side.addSpacing(6)
+        self.fold = QToolButton()
+        self.fold.setObjectName("fold")
+        self.fold.setCheckable(True)
+        self.fold.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.fold.setArrowType(Qt.ArrowType.RightArrow)
+        self.fold.setText("Track bubble")
+        self.fold.toggled.connect(self.set_folded)
+        side.addWidget(self.fold)
+        self.inspector = QWidget()
+        self.inspector.setObjectName("clear")
+        details = QVBoxLayout(self.inspector)
+        details.setContentsMargins(4, 0, 0, 0)
+        details.setSpacing(2)
+        self.inspect_hint = label("", "help")  # shown only for a picking error
+        self.inspect_hint.setWordWrap(True)
+        self.inspect_hint.setVisible(False)
+        details.addWidget(self.inspect_hint)
         self.inspect_rows = {}
-        for key in ("Track", "File", "Frame", "Position (mm)", "Shown", "Track speed", "Direction", "Track length"):
-            name = QLabel(key)
-            name.setProperty("role", "key")
-            value = QLabel("–")
-            value.setProperty("role", "value")
+        for key in INSPECT_KEYS:
+            details.addWidget(label(key, "key"))
+            value = label("–")
             value.setWordWrap(True)
             value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            v.addWidget(name)
-            v.addWidget(value)
+            details.addWidget(value)
             self.inspect_rows[key] = value
         self.clear_button = QPushButton("Clear selection")
         self.clear_button.clicked.connect(lambda: self.select(None))
-        v.addWidget(self.clear_button)
-        sources = sorted({f"{i.get('kind')} ({i.get('space_source')}, {i.get('time_source')})" for i in self.data.inputs})
-        v.addWidget(_hint("Read by the rat-brain viewer's prepare_selection: "+"; ".join(sources) if sources else ""))
-        v.addStretch(1)
-        return panel
+        details.addWidget(self.clear_button)
+        self.inspector.setVisible(False)
+        side.addWidget(self.inspector)
 
-    # --- clock (the rat-brain viewer's viewer.anchor / tick) ---------------------------------
+        side.addStretch()
+        side.addWidget(label("Bubbles in view", "section"))
+        self.heads = label("…", "readout")
+        side.addWidget(self.heads)
+        self.file_picker = QComboBox()
+        for block, name in enumerate(self.data.names, 1):
+            self.file_picker.addItem(f"{block:03d} / {len(self.data.names)}")
+            self.file_picker.setItemData(block-1, name, Qt.ItemDataRole.ToolTipRole)
+        row = QHBoxLayout()
+        row.addWidget(label("File", "section"))
+        row.addWidget(self.file_picker, 1)
+        side.addLayout(row)
+        self.file_picker.activated.connect(self.jump_file)
+        self.source_note = label("", "help")  # not shown: controls only
+        self.source_note.setVisible(False)
+
+        transport = QHBoxLayout()
+        transport.setSpacing(8)
+        root.addLayout(transport)
+        self.play_button = QPushButton("Pause")
+        self.play_button.setObjectName("play")
+        self.play_button.setMinimumWidth(63)
+        self.play_button.clicked.connect(self.toggle_play)
+        transport.addWidget(self.play_button)
+        for text, delta in (("‹", -1), ("›", 1)):
+            button = QPushButton(text)
+            button.setFixedWidth(35)
+            button.setToolTip("Previous frame" if delta < 0 else "Next frame")
+            button.clicked.connect(lambda _=False, d=delta: self.step(d))
+            transport.addWidget(button)
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider.sliderPressed.connect(lambda: self.set_playing(False))
+        self.slider.valueChanged.connect(self._slider_changed)
+        transport.addWidget(self.slider, 1)
+        self.clock = label("")
+        transport.addWidget(self.clock)
+        self.speed_box = QComboBox()
+        for rate in RATES:
+            self.speed_box.addItem(f"{rate:.3f}×" if rate == .025 else f"{rate:.2f}×", rate)
+        self.speed_box.setCurrentIndex(self.speed_box.findData(self.rate))
+        self.speed_box.setToolTip("Slow playback interpolates consecutive positions. Pause or use the arrow keys to "
+                                  "step through the file timeline.")
+        self.speed_box.currentIndexChanged.connect(self.change_rate)
+        transport.addWidget(self.speed_box)
+        for key, action in (("Space", self.toggle_play), ("Left", lambda: self.step(-1)), ("Right", lambda: self.step(1)),
+                            ("F11", self.toggle_fullscreen), ("R", lambda: self.home(self.mode)),
+                            ("Escape", lambda: self.showMaximized() if self.isFullScreen() else None)):
+            QShortcut(QKeySequence(key), self, activated=action)
+        self._update_slider()
+        self._show_heading()
+        self._show_device()
+
+    def _colour_controls(self, side):  # its viewer.add_colour_controls
+        row = QHBoxLayout()
+        row.addWidget(label("Colour", "section"))
+        self.colour_picker = QComboBox()
+        for value, name in COLOUR_NAMES.items():
+            self.colour_picker.addItem(name, value)
+        self.colour_picker.setCurrentIndex(self.colour_picker.findData(self.color_mode))
+        row.addWidget(self.colour_picker, 1)
+        side.addLayout(row)
+        self.legend = QStackedWidget()
+        self.legend.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        side.addWidget(self.legend)
+        direction, speed = QWidget(), QWidget()
+        for page in (direction, speed):
+            page.setObjectName("clear")
+            layout = QVBoxLayout(page)
+            layout.setContentsMargins(0, 2, 0, 0)
+            layout.setSpacing(3)
+            self.legend.addWidget(page)
+        for (r, g, b), text in zip(DIRECTION, ("Along", "Against", "Uncertain")):
+            item = label("●   "+text)
+            item.setStyleSheet(f"color:#{r:02x}{g:02x}{b:02x};")
+            direction.layout().addWidget(item)
+        axis = ", ".join(f"{v:+.2f}" for v in self.data.data.meta["reference"]["direction"])
+        direction.setToolTip(f"Displacement along this selection's reference axis ({axis}): the dominant direction of "
+                             "track displacement. Axes differ between selections.")
+        speed.layout().addWidget(label("mm/s", "help"))
+        bar = QFrame()
+        bar.setFixedHeight(8)
+        rgb = self.data.speed_rgb(np.array([0., 12., 22., 31., 40.]))
+        stops = ", ".join(f"stop:{v/40:g} rgb({r},{g},{b})" for v, (r, g, b) in zip((0, 12, 22, 31, 40), rgb))
+        bar.setStyleSheet("background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"+stops+");border-radius:3px;")
+        speed.layout().addWidget(bar)
+        ticks = QHBoxLayout()
+        for i, text in enumerate(("0", "20", "40+")):
+            if i:
+                ticks.addStretch()
+            ticks.addWidget(label(text, "help"))
+        speed.layout().addLayout(ticks)
+        missing = label("●   Unknown", "help")
+        missing.setStyleSheet("color:rgb(%d,%d,%d);" % tuple(int(c) for c in self.data.unknown))
+        speed.layout().addWidget(missing)
+        speed.setToolTip("Each track is coloured by its median speed between consecutive 3D positions. A single-frame "
+                         "track has no speed estimate and appears grey.")
+        self.legend.setCurrentIndex(self.colour_picker.findData(self.color_mode))
+        self.colour_picker.currentIndexChanged.connect(self.change_colour)
+
+    def _show_heading(self):
+        self.heading.setText("Microbubble tracks · "+COLOUR_NAMES[self.color_mode])
+
+    def _show_device(self):
+        self.device.setText(self.styles.device_label if self.look is not None and self.styles else "Spheres")
+
+    # --- clock (its viewer.anchor / sample_interval / tick) -------------------------------
     def frames(self) -> int:
         return self.data.frames(self.ordered)
 
     def anchor(self):
-        """Its viewer.anchor: the playback clock in seconds of acquired time."""
         self.frame_anchor = self.data.clock(self.position, self.phase, self.ordered)
         self.time_anchor = perf_counter()
         self.next_due = self.time_anchor+self.sample_interval()
 
     def sample_interval(self) -> float:
-        """Its viewer.sample_interval: each source interval in max(2, round(60*interval/rate)) steps up to 0.10x."""
         if self.rate > .10:
             return 1/60.
         interval, boundary = self.data.interval(self.position, self.ordered)
@@ -423,7 +448,7 @@ class RunViewer(QMainWindow):
         elif self.ordered and self.position >= self.frames():
             self.position = 1
         self.anchor()
-        self.play_button.setText("❚❚" if on else "▶")
+        self.play_button.setText("Pause" if on else "Play")
         self.show_now()
 
     def toggle_play(self):
@@ -439,7 +464,7 @@ class RunViewer(QMainWindow):
         now = perf_counter()
         if now < self.next_due:
             return
-        if self.rate <= .10:  # its viewer.tick
+        if self.rate <= .10:
             step = math.floor(self.phase*self.steps+1.e-8)+1
             if step >= self.steps or self.data.interval(self.position, self.ordered)[1]:
                 self.position = self.position % limit+1
@@ -472,29 +497,23 @@ class RunViewer(QMainWindow):
         self.rate = self.speed_box.itemData(index)
         self.anchor()
 
-    def _timeline_clicked(self, button, checked):
-        if not checked:
-            return
-        ordered = bool(button.property("ordered"))
+    def change_timeline(self, index: int):
+        ordered = bool(self.timeline.itemData(index))
         if ordered == self.ordered:
             return
         block, local = self.data.locate(self.position, self.ordered)
         if block is not None:
             self.last_block = block
         self.ordered = ordered
-        if ordered:
-            self.position = self.data.position(self.last_block, local)  # its AcquisitionSequence.position
-        else:
-            self.position = local
+        self.position = self.data.position(self.last_block, local) if ordered else local
         self.position = max(1, min(self.frames(), self.position))
-        self.selected = None if not ordered else self.selected
         self._update_slider()
         self.anchor()
         self.show_now()
 
     def jump_file(self, index: int):
         if not self.ordered:
-            self.timeline_group.buttons()[0].setChecked(True)
+            self.timeline.setCurrentIndex(0)
         self.seek(self.data.file_start(index)+1)
 
     def _update_slider(self):
@@ -503,23 +522,30 @@ class RunViewer(QMainWindow):
         self.slider.setValue(self.position)
         self.slider.blockSignals(False)
         self.file_picker.setEnabled(self.ordered)
-        self.timeline_hint.setText(
-            "Files play one after another; the unknown gaps between recordings are excluded."
-            if self.ordered else "Every file at the same within-file frame number.")
 
-    # --- drawing -------------------------------------------------------------------------
+    # --- what is shown ---------------------------------------------------------------------
+    def _slab_mask(self, xyz: np.ndarray) -> np.ndarray:
+        """Its depth slice: positions within half_depth of the focus along the view axis."""
+        if not self.depth_slice or len(xyz) == 0:
+            return np.ones(len(xyz), bool)
+        camera = self.plotter.camera
+        toward = np.asarray(camera.position, float)-np.asarray(camera.focal_point, float)
+        toward /= np.linalg.norm(toward)
+        return np.abs((xyz-np.asarray(camera.focal_point, float))@toward) <= self.slab_depth
+
     def show_now(self):
         if self.closed or not self.frames():
             return
         from ulmvis.rendering.reference_bubbles import display_radii
         d = self.data
-        if self.frames():
-            self._rows, self._moving, self._source = d.heads(self.position, self.phase, self.ordered)
-            self._xyz = self._rows["p"].astype(float)
-        tracks = self._rows["uid"].astype(np.int64)
-        if self.look is None:
-            self.ref.update(self._xyz, d.colours(self._rows, self._source, self.color_mode), display_radii(tracks))
-        self.ref.actor.SetVisibility(self.look is None and len(self._rows) > 0)
+        self._rows, self._moving, self._source = d.heads(self.position, self.phase, self.ordered)
+        self._xyz = self._rows["p"].astype(float)
+        self._shown = self._slab_mask(self._xyz)
+        if self.look is None and self._shown.any():  # an empty frame only hides the spheres
+            rows = self._rows[self._shown]
+            self.ref.update(self._xyz[self._shown], d.colours(rows, self._source, self.color_mode),
+                            display_radii(rows["uid"].astype(np.int64)))
+        self.ref.actor.SetVisibility(self.look is None and bool(self._shown.any()))
         self.slider.blockSignals(True)
         self.slider.setValue(self.position)
         self.slider.blockSignals(False)
@@ -529,56 +555,53 @@ class RunViewer(QMainWindow):
             self.last_block = block
             if self.file_picker.currentIndex() != block:
                 self.file_picker.setCurrentIndex(block)
-            self.file_note.setText(f"Frame {local:03d} / {d.file_frames(block)} in file {d.file_label(block)}")
-            self.clock.setText(f"Frame {self.position:,} / {self.frames():,}   ·   Acquired time {seconds:.4f} s")
+            self.source_note.setText(f"{d.file_label(block)} · frame {local} / {d.file_frames(block)}")
+            self.clock.setText(f"Frame {self.position:,} / {self.frames():,}  ·  {seconds:.4f} s")
         else:
-            self.file_note.setText(f"{len(d.names)} files overlaid by frame number")
-            self.clock.setText(f"Frame {local:03d} / {self.frames()}   ·   {seconds*1000:.1f} ms")
-        moving = int(self._moving.sum())
-        self.info.setText(f"Bubbles in view {len(self._rows):,}"
-                          + (f" · {moving:,} between frames" if self.phase > 0 else " · measured frame"))
+            self.source_note.setText(f"{len(d.names)} files overlaid by frame number")
+            self.clock.setText(f"Frame {local:03d} / {self.frames()}  ·  {seconds*1000:.1f} ms")
+        if self.look is None:
+            self.heads.setText(f"{int(self._shown.sum()):,}")
         self._show_selection()
         self._render()
 
     def _render(self):
         if self.marker.GetVisibility():
-            camera = self.plotter.camera
-            if camera.parallel_projection:
-                scale = camera.parallel_scale
-            else:
-                scale = np.linalg.norm(np.subtract(camera.position, camera.focal_point))*np.tan(np.radians(camera.view_angle/2))
-            self.marker.scale = [.025*scale]*3
+            self.marker.scale = [.025*self.plotter.camera.parallel_scale]*3
         self.plotter.render()
 
-    # --- styles (the rat-brain viewer's renderer) -------------------------------------------
-    def _style_hint(self):
-        if self.styles is None:
-            text = "Spheres only. "+self.styles_note
-        elif self.look is None:
-            text = ("Spheres: each shown bubble as a sphere. The other styles are the rat-brain viewer's, drawn by its "
-                    "own renderer behind the vessels, with its trails of recent positions.")
-        else:
-            text = (f"Drawn by the rat-brain viewer's renderer ({self.styles.device_label}). Its view is straight-on, "
-                    "so Perspective is off; the vessels are drawn over its picture.")
-        self.style_hint.setText(text)
+    # --- views (its Dataset.home) ------------------------------------------------------------
+    def home(self, mode: str):
+        self.mode = mode
+        w, h = self.plotter.renderer.GetSize()
+        cam = self.data.data.home(mode, w/max(1, h))
+        apply_camera(self.plotter.camera, cam)
+        self.plotter.renderer.ResetCameraClippingRange()
+        for key, button in self.views.items():
+            button.setChecked(key == mode)
+        self.slab.setChecked(bool(cam.slab))  # its close-up opens with the depth slice
+        self.depth_slice = bool(cam.slab)
+        self._style_key = None
+        self.show_now()
 
+    def set_depth_slice(self, on: bool):
+        self.depth_slice = bool(on)
+        self._style_key = None
+        self.show_now()
+
+    # --- styles (its renderer) -----------------------------------------------------------------
     def set_style(self, index: int):
         self.look = self.style_box.itemData(index)
-        on = self.look is not None
         self.lamp.setVisible(self.look == "studio")
-        self.slab_button.setEnabled(on)
-        if on and self.perspective_box.isChecked():
-            self.perspective_box.setChecked(False)  # its camera is orthographic
-        self.perspective_box.setEnabled(not on)
         renderer = self.plotter.renderer
-        if on:
+        if self.look is not None:
             renderer.TexturedBackgroundOn()
         else:
             renderer.TexturedBackgroundOff()
             self.plotter.set_background(RELEASE["background"])
         self._style_key = None
+        self._show_device()
         self.show_now()
-        self._style_hint()
 
     def change_light(self):
         self.light = "right" if self.light == "left" else "left"
@@ -586,13 +609,20 @@ class RunViewer(QMainWindow):
         self._style_key = None
         self._render()
 
-    def set_depth_slice(self, on: bool):
-        self.depth_slice = on
-        self._style_key = None
-        self._render()
+    def style_picture(self, camera, w: int, h: int, position: int, phase: float, navigating: bool = False,
+                      slab: float | None = None):
+        cam = self.styles.camera(camera.position, camera.focal_point, camera.up, 2*camera.parallel_scale,
+                                 (self.slab_depth if self.depth_slice else 0.) if slab is None else slab)
+        return self.styles.draw(cam, position, phase, self.ordered, w, h, self.look, self.light,
+                                navigating=navigating, colour=self.color_mode)
 
     def _before_render(self, *_):
-        if self.look is None or self.styles is None or self.closed:
+        if self.closed:
+            return
+        if self.look is None:
+            self._refresh_slice()
+            return
+        if self.styles is None:
             return
         renderer = self.plotter.renderer
         w, h = renderer.GetSize()
@@ -603,11 +633,10 @@ class RunViewer(QMainWindow):
             return
         self._style_key = key
         try:
-            cam = self.styles.camera(camera.position, camera.focal_point, camera.up, 2*camera.parallel_scale,
-                                     DEPTH_SLICE_MM if self.depth_slice else 0.)
-            rgb, _ = self.styles.draw(cam, self.position, self.phase, self.ordered, w, h, self.look, self.light,
-                                      navigating=self._press_at is not None, colour=self.color_mode)
-            self._set_background(rgb)
+            rgb, count = self.style_picture(camera, w, h, self.position, self.phase,
+                                            self._press_at is not None or self._wheeling)
+            self._set_background(renderer, rgb)
+            self.heads.setText(f"{int(count):,}")
         except Exception as error:  # back to spheres, with the reason
             self.styles_note = f"Its renderer stopped: {type(error).__name__}: {error}"
             self.styles = None
@@ -615,18 +644,35 @@ class RunViewer(QMainWindow):
             renderer.TexturedBackgroundOff()
             QTimer.singleShot(0, self._style_failed)
 
+    def _refresh_slice(self):
+        """Spheres with the depth slice: the slice follows the camera, also while paused."""
+        if not self.depth_slice or self._rows is None:
+            return
+        camera = self.plotter.camera
+        key = (tuple(camera.position), tuple(camera.focal_point), self.position, self.phase, self.ordered)
+        if key == getattr(self, "_slice_key", None):
+            return
+        self._slice_key = key
+        from ulmvis.rendering.reference_bubbles import display_radii
+        self._shown = self._slab_mask(self._xyz)
+        rows = self._rows[self._shown]
+        if len(rows):
+            self.ref.update(self._xyz[self._shown], self.data.colours(rows, self._source, self.color_mode),
+                            display_radii(rows["uid"].astype(np.int64)))
+        self.ref.actor.SetVisibility(bool(self._shown.any()))
+        self.heads.setText(f"{int(self._shown.sum()):,}")
+
     def _style_failed(self):
         self.style_box.blockSignals(True)
         self.style_box.setCurrentIndex(0)
         self.style_box.setEnabled(False)
+        self.style_box.setToolTip(self.styles_note)
         self.style_box.blockSignals(False)
         self.lamp.setVisible(False)
-        self.slab_button.setEnabled(False)
-        self.perspective_box.setEnabled(True)
-        self._style_hint()
+        self._show_device()
         self.show_now()
 
-    def _set_background(self, rgb: np.ndarray):
+    def _set_background(self, renderer, rgb: np.ndarray, texture=None):
         from vtkmodules.util.numpy_support import numpy_to_vtk
         from vtkmodules.vtkCommonDataModel import vtkImageData
         from vtkmodules.vtkRenderingCore import vtkTexture
@@ -635,85 +681,25 @@ class RunViewer(QMainWindow):
         image.SetDimensions(w, h, 1)
         scalars = numpy_to_vtk(np.ascontiguousarray(rgb[::-1]).reshape(-1, 3), deep=True)  # VTK rows start at the bottom
         image.GetPointData().SetScalars(scalars)
-        if self._texture is None:
-            self._texture = vtkTexture()
-            self._texture.InterpolateOff()
-            self.plotter.renderer.SetBackgroundTexture(self._texture)
-        self._texture.SetInputData(image)
-        self._texture.Modified()
+        if texture is None:
+            if self._texture is None:
+                self._texture = vtkTexture()
+                self._texture.InterpolateOff()
+                renderer.SetBackgroundTexture(self._texture)
+            texture = self._texture
+        texture.SetInputData(image)
+        texture.Modified()
+        return texture
 
-    # --- colour --------------------------------------------------------------------------
-    def _color_clicked(self, button, checked):
-        if checked:
-            self.color_mode = button.property("color")
-            self._color_hint()
-            self._set_legend()
-            self.show_now()
+    # --- colour ---------------------------------------------------------------------------------
+    def change_colour(self, index: int):
+        self.color_mode = self.colour_picker.itemData(index)
+        self.legend.setCurrentIndex(index)
+        self._show_heading()
+        self._style_key = None
+        self.show_now()
 
-    def _color_hint(self):
-        if self.color_mode == "direction":
-            axis = ", ".join(f"{v:+.3f}" for v in self.data.data.meta["reference"]["direction"])
-            text = (f"Each track's displacement along this selection's reference axis ({axis}), the dominant direction "
-                    "of track displacement (rat-brain viewer's prepare_selection): gold along, blue against, lilac when "
-                    "it moved too little along the axis. Axes differ between selections.")
-        else:
-            text = ("Each track's median speed from its source 3D positions and times, 0–40 mm/s; grey: fewer than "
-                    "two samples.")
-        self.color_hint.setText(text)
-
-    def _set_legend(self):
-        if self.color_mode == "speed":
-            rgb = self.data.speed_rgb(np.linspace(0, 40, 300))
-            image = np.ascontiguousarray(np.tile(rgb[None, :, :], (10, 1, 1)))
-            self.legend.setPixmap(QPixmap.fromImage(QImage(image.data, 300, 10, 900, QImage.Format.Format_RGB888).copy()))
-            self.legend_low.setText("0")
-            self.legend_high.setText("20      40+ mm/s")
-            meaning = "Colour: track speed (median speed of each track)"
-        else:
-            self.legend.clear()
-            self.legend.setText("   ".join(f"<span style='color:#{r:02x}{g:02x}{b:02x}'>●</span> {name}"
-                                           for (r, g, b), name in zip(DIRECTION, ("Along", "Against", "Uncertain"))))
-            self.legend_low.setText("")
-            self.legend_high.setText("")
-            meaning = "Colour: flow direction along this selection's reference axis"
-        self.meaning.setText(meaning+" · Vessels: Wenyu's Jerman reconstruction · Bubbles: the rat-brain viewer's "
-                             "measured tracks · Drag to rotate, scroll to zoom, click a bubble to inspect")
-
-    # --- camera and layers ---------------------------------------------------------------
-    def fit_view(self):
-        low, high = self.bounds[:, 0], self.bounds[:, 1]
-        centre, size = (low+high)/2, float(np.linalg.norm(high-low)) or 1.
-        camera = self.plotter.camera
-        direction = np.asarray(camera.position)-np.asarray(camera.focal_point)
-        direction = direction/np.linalg.norm(direction) if np.linalg.norm(direction) > 0 else np.array([0., -1., 0.])
-        camera.focal_point = centre
-        camera.position = centre+direction*2.5*size
-        camera.parallel_scale = .5*size
-        if not camera.parallel_projection:
-            camera.view_angle = float(np.degrees(2*np.arctan(.5*size/(2.5*size))))
-        self.plotter.renderer.ResetCameraClippingRange()
-        self._render()
-
-    def camera_preset(self, name: str):
-        camera = self.plotter.camera
-        direction, up = {"Front": ((0, -1, 0), (0, 0, 1)), "Side": ((1, 0, 0), (0, 0, 1)), "Top": ((0, 0, 1), (0, 1, 0))}[name]
-        distance = np.linalg.norm(np.asarray(camera.position)-camera.focal_point)
-        camera.position = np.asarray(camera.focal_point)+distance*np.asarray(direction)
-        camera.up = up
-        self.plotter.renderer.ResetCameraClippingRange()
-        self._render()
-
-    def set_perspective(self, enabled: bool):
-        camera = self.plotter.camera
-        distance = np.linalg.norm(np.asarray(camera.position)-camera.focal_point)
-        if enabled:
-            camera.view_angle = float(np.degrees(2*np.arctan(camera.parallel_scale/distance)))
-        else:
-            camera.parallel_scale = distance*np.tan(np.radians(camera.view_angle/2))
-        camera.parallel_projection = not enabled
-        self.plotter.renderer.ResetCameraClippingRange()
-        self._render()
-
+    # --- vessels, screenshot, full screen --------------------------------------------------------
     def set_vessels_visible(self, value: bool):
         self.vessel_actor.SetVisibility(value)
         self.vessel_opacity.setEnabled(value)
@@ -733,10 +719,125 @@ class RunViewer(QMainWindow):
         self.showMaximized() if self.isFullScreen() else self.showFullScreen()
         self.fullscreen_button.setText("Exit full screen" if self.isFullScreen() else "Full screen")
 
-    # --- click a bubble ------------------------------------------------------------------
+    # --- export film (ulmvis.measured.film) --------------------------------------------------------
+    def export_film(self):
+        from ulmvis.measured import film
+        try:
+            import imageio.v2 as imageio
+        except ImportError:
+            QMessageBox.warning(self, "Export film", "Writing MP4 needs the video extra: pip install -e \".[video]\"")
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Export film", str(self.session/"film.mp4"), "MP4 video (*.mp4)")
+        if not path:
+            return
+        was_playing = self.playing
+        self.set_playing(False)
+        times = film.frame_times()
+        progress = QProgressDialog("Rendering the film…", "Cancel", 0, len(times), self)
+        progress.setWindowTitle("Export film")
+        progress.setWindowModality(Qt.WindowModality.WindowModal)
+        progress.setMinimumDuration(0)
+        try:
+            self._write_film(Path(path), film, imageio, times, progress)
+        except Exception as error:
+            QMessageBox.critical(self, "Export film", f"{type(error).__name__}: {error}")
+        finally:
+            progress.close()
+            if was_playing:
+                self.set_playing(True)
+
+    def _write_film(self, path: Path, film, imageio, times, progress):
+        import pyvista as pv
+        from ulmvis.rendering.reference_bubbles import ReferenceBubbles, apply_release_lights, display_radii
+        w, h = film.SIZE
+        aspect = w/h
+        full = film.Shot(*self._home_shot("side", aspect))
+        detail = film.Shot(*self._home_shot("detail", aspect))
+        start = self.data.clock(self.position, self.phase, self.ordered)
+        from vtkmodules.util.numpy_support import vtk_to_numpy
+        from vtkmodules.vtkRenderingCore import vtkWindowToImageFilter
+        off = pv.Plotter(off_screen=True, window_size=(w, h), lighting="none")
+        # Render and read each frame through VTK itself: PyVista's screenshot() on a plotter that was never
+        # shown resets the camera once and then keeps returning that first image.
+        window = off.ren_win
+        window.SetOffScreenRendering(1)
+        window.SetSize(w, h)
+        grab = vtkWindowToImageFilter()
+        grab.SetInput(window)
+        grab.SetInputBufferTypeToRGB()
+        grab.ReadFrontBufferOff()
+
+        def capture() -> np.ndarray:
+            window.Render()
+            grab.Modified()
+            grab.Update()
+            image = grab.GetOutput()
+            gw, gh, _ = image.GetDimensions()
+            pixels = vtk_to_numpy(image.GetPointData().GetScalars()).reshape(gh, gw, -1)
+            return np.ascontiguousarray(pixels[::-1, :, :3])  # VTK rows start at the bottom
+        try:
+            vessels = off.add_mesh(self.vessel_mesh, color="#9fb3c8", opacity=self.vessel_actor.prop.opacity,
+                                   smooth_shading=True, ambient=.35, diffuse=.75/3.9, specular=.1/3.9, reset_camera=False)
+            vessels.SetVisibility(self.vessel_actor.GetVisibility())
+            spheres = ReferenceBubbles(off)
+            apply_release_lights(off)
+            off.set_background(RELEASE["background"])
+            texture = None
+            if self.look is not None:
+                from vtkmodules.vtkRenderingCore import vtkTexture
+                texture = vtkTexture()
+                texture.InterpolateOff()
+                off.renderer.SetBackgroundTexture(texture)
+                off.renderer.TexturedBackgroundOn()
+            writer = imageio.get_writer(str(path), fps=film.FPS, codec="libx264", quality=8, macro_block_size=1)
+            looks = set()
+            try:
+                for k, t in enumerate(times):
+                    if progress.wasCanceled():
+                        break
+                    where = self.data.from_seconds(start+t*self.rate, self.ordered)
+                    position = max(1, min(self.frames(), int(where)))
+                    phase = 0. if self.data.interval(position, self.ordered)[1] else max(0., min(where-position, .999999))
+                    apply_camera(off.camera, film.shot(t, full, detail))
+                    off.renderer.ResetCameraClippingRange()
+                    if self.look is None:
+                        rows, _, source = self.data.heads(position, phase, self.ordered)
+                        if len(rows):
+                            spheres.update(rows["p"].astype(float), self.data.colours(rows, source, self.color_mode),
+                                           display_radii(rows["uid"].astype(np.int64)))
+                        spheres.actor.SetVisibility(len(rows) > 0)
+                    else:
+                        spheres.actor.SetVisibility(False)
+                        rgb, _ = self.style_picture(off.camera, w, h, position, phase, slab=0.)
+                        self._set_background(off.renderer, rgb, texture)
+                    picture = capture()
+                    looks.add(hash(picture[::8, ::8].tobytes()))
+                    writer.append_data(picture)
+                    progress.setValue(k+1)
+            finally:
+                writer.close()
+            if len(looks) == 1 and progress.value() > 1:
+                raise RuntimeError("Every frame of the film came out identical; the off-screen view did not update.")
+        finally:
+            off.close()
+        self._style_key = None
+        self._render()
+
+    def _home_shot(self, mode: str, aspect: float):
+        cam = self.data.data.home(mode, aspect)
+        return np.asarray(cam.center, float), np.asarray(cam.axes, float), float(cam.height)
+
+    # --- click a bubble (foldable Track bubble section) ----------------------------------------------
+    def set_folded(self, open_: bool):
+        self.inspector.setVisible(open_)
+        self.fold.setArrowType(Qt.ArrowType.DownArrow if open_ else Qt.ArrowType.RightArrow)
+
     def eventFilter(self, watched, event):
         if watched is getattr(self, "plotter", None):
             kind = event.type()
+            if kind == QEvent.Type.Wheel and self.look is not None:
+                self._wheeling = True
+                self.wheel_timer.start()
             if kind == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
                 self._press_at = event.position()
             elif kind == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton:
@@ -750,6 +851,11 @@ class RunViewer(QMainWindow):
                     QTimer.singleShot(0, self._pick_at_last_click)
         return super().eventFilter(watched, event)
 
+    def _wheel_settled(self):
+        self._wheeling = False
+        self._style_key = None
+        self._render()
+
     def _pick_at_last_click(self):
         if self.closed:
             return
@@ -757,15 +863,17 @@ class RunViewer(QMainWindow):
             x, y = self.plotter.iren.interactor.GetEventPosition()
             hit = self._bubble_at(x, y)
         except Exception as error:  # show the reason instead of failing silently
+            self.fold.setChecked(True)
             self.inspect_hint.setText(f"Could not pick a bubble: {type(error).__name__}: {error}")
+            self.inspect_hint.setVisible(True)
             return
         self.select(hit)
-        if hit is None:
-            self.inspect_hint.setText("No bubble under the cursor. Click directly on a bubble (zooming in helps).")
+        if hit is not None:
+            self.fold.setChecked(True)  # opens on click; fold it again with its arrow
 
     def _bubble_at(self, x: int, y: int, tolerance_px: float = 14.) -> int | None:
         """Track of the shown bubble nearest the click (nearest to the camera on ties)."""
-        if self._rows is None or len(self._rows) == 0:
+        if self._rows is None or not self._shown.any():
             return None
         renderer = self.plotter.renderer
         width, height = renderer.GetSize()
@@ -776,7 +884,7 @@ class RunViewer(QMainWindow):
         ndc = clip[:, :3]/clip[:, 3:4]
         px = np.c_[ox+(ndc[:, 0]+1)*width/2, oy+(ndc[:, 1]+1)*height/2]
         distance = np.hypot(px[:, 0]-x, px[:, 1]-y)
-        near = np.flatnonzero((distance <= tolerance_px) & (np.abs(ndc[:, 2]) <= 1))
+        near = np.flatnonzero((distance <= tolerance_px) & (np.abs(ndc[:, 2]) <= 1) & self._shown)
         if len(near) == 0:
             return None
         best = near[np.lexsort((ndc[near, 2], np.round(distance[near]/4)))[0]]
@@ -789,12 +897,10 @@ class RunViewer(QMainWindow):
 
     def _show_selection(self):
         rows, d = self.inspect_rows, self.data
-        hit = (np.flatnonzero(self._rows["uid"] == self.selected)
+        hit = (np.flatnonzero((self._rows["uid"] == self.selected) & self._shown)
                if self.selected is not None and self._rows is not None else [])
         if len(hit) == 0:
-            self.inspect_hint.setText("That track has no detection at this time. Click another bubble."
-                                      if self.selected is not None else
-                                      "Click a bubble to see its details. It stays marked while it moves.")
+            self.inspect_hint.setVisible(False)
             for value in rows.values():
                 value.setText("–")
             self.marker.SetVisibility(False)
@@ -810,15 +916,13 @@ class RunViewer(QMainWindow):
         rows["File"].setText(d.file_label(block))
         rows["Frame"].setText(f"{local} of {d.file_frames(block)}")
         rows["Position (mm)"].setText(f"x {xyz[0]:.4f}   y {xyz[1]:.4f}   z {xyz[2]:.4f}")
-        if self._moving[i]:
-            rows["Shown"].setText(f"straight-line step {self.phase*100:.0f}% of the way to frame {local+1}")
-        else:
-            rows["Shown"].setText("measured position")
+        rows["Shown"].setText(f"straight-line step {self.phase*100:.0f}% of the way to frame {local+1}"
+                              if self._moving[i] else "measured position")
         rows["Track speed"].setText("unknown (fewer than two samples)" if not np.isfinite(speed) else
                                     f"{speed:.2f} mm/s (median)")
         rows["Direction"].setText(DIRECTION_NAMES[min(hue, 2)])
         rows["Track length"].setText(f"{int(record['span'])} positions")
-        self.inspect_hint.setText("Selected. The ring follows this track.")
+        self.inspect_hint.setVisible(False)
         self.marker.position = xyz
         self.marker.SetVisibility(True)
         self.clear_button.setEnabled(True)

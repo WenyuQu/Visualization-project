@@ -52,29 +52,36 @@ app's PyVista view.
 
 ### Viewer
 
-- **Timeline:** *File order* plays the files one after another, each with its own length and
-  rate, without the unknown gaps between recordings. *Frame overlay* shows the same within-file
-  frame of every file. *File* jumps to a file.
-- **Playback:** 0.025×–1× of acquired time. Up to 0.10× each source interval is shown in
-  `max(2, round(60·interval/rate))` steps, above that continuously (its `viewer.tick`). Between two
-  consecutive frames of the same track the position is a straight line; no step at a gap, a track
-  end or a file end. Pausing shows the nearer measured frame; ‹ › and the arrow keys step frames;
-  Space plays/pauses.
-- **Colour:** *Track speed*: each track's median speed from its source positions and times,
-  0–40 mm/s, grey with fewer than two samples. *Flow direction*: displacement along the selection's
-  own reference axis (the dominant direction of track displacement): gold along, blue against,
-  lilac uncertain. Axes differ between selections (see the hint, or `scene.json`).
-- **Style:** *Spheres (as before)* or one of the rat-brain viewer's five styles, for every
-  selection, with its trails of recent positions. Its view is straight-on, so *Perspective* is off
-  while a style is on; the vessels are drawn over its picture. *Key light* (Side lighting) and
-  *Depth slice* are its own controls (the slice does not cut the vessels). With
-  `particle_d3d11.dll`, `soft_d3d11.dll`, `bead_d3d11.dll` and `layer_d3d11.dll` from its release in
+Laid out like the rat-brain viewer, with its style sheet: a header (title, *Save screenshot*,
+*Export film…*, *Timeline*, the renderer in use, *Full screen*), the 3D view, its side panel and
+its transport bar (Play/Pause, ‹ ›, timeline, clock, speed).
+
+- **View:** its presets from `Dataset.home`: *Full view (side)*, *Full view (front)*, *Gold/blue
+  close-up* (the close-up opens with the depth slice on, as in its viewer). R returns to the
+  current view. The view is straight-on (orthographic), as its camera.
+- **Style:** *Spheres (as before)* or its five styles drawn by its renderer behind the vessels,
+  with its trails. *Key light* for Side lighting. With its four `*_d3d11.dll` files in
   `rendering/rat_brain_viewer/app/`, styles use Direct3D; otherwise its CPU fallback (Side lighting
-  then shows its Microbubble close-up, as in its own viewer).
-- **Camera:** *Fit to data*, *Front*, *Side*, *Top*, *Perspective*.
-- **Layers:** vessels on/off and their opacity.
-- **Click a bubble:** its file, track, frame, position, whether it is measured or a step between
-  frames, track speed, direction and length. A white ring follows it.
+  then shows its Microbubble close-up). The header shows which.
+- **Colour:** *Track speed* (median speed of each track from its source positions and times,
+  0–40 mm/s, grey with fewer than two samples) or *Flow direction* (gold along, blue against,
+  lilac uncertain, on the selection's own reference axis; hover the legend for the axis).
+- **Depth slice:** positions within the selection's `half_depth` of the focus; the vessels are not
+  cut.
+- **Vessels:** on/off and opacity.
+- **Track bubble** (foldable): opens when you click a bubble and shows its file, track, frame,
+  position, whether it is measured or a step between frames, speed, direction and length. A white
+  ring follows it. Fold it with its arrow.
+- **Bubbles in view**, **File** (jump to a file) and the file's name and frame.
+- **Timeline:** *File order* plays the files one after another with their own lengths and rates,
+  without the unknown gaps between them; *Frame overlay* aligns within-file frame numbers.
+- **Playback:** 0.025×–1× of acquired time; up to 0.10× each source interval is shown in
+  `max(2, round(60·interval/rate))` steps (its `viewer.tick`). Pausing shows the nearer measured
+  frame; ‹ › and the arrow keys step frames; Space plays/pauses; F11 full screen.
+- **Export film…:** one MP4, 1920 × 1080, 30 fps, 15 s, in the current style, colour and vessel
+  settings: 0–9 s one full turn around *Full view (side)*'s vertical axis, 9–13 s a zoom into the
+  *Gold/blue close-up*, 13–15 s a hold. The bubbles keep playing at the chosen speed from the time
+  shown. The depth slice is not applied in the film. Needs the `video` extra.
 
 `tracks` MAT rows are [z, x, y, time ms] → x, y, z (as in Wenyu's reader); the rat-brain viewer
 keeps their times and samples off-grid tracks on its display clock. `SL_link` positions are
