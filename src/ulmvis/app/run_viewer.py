@@ -168,6 +168,7 @@ class RunViewer(QMainWindow):
 
         theme = Theme()
         theme.background, theme.font.color = "black", "white"
+        theme.allow_empty_mesh = True  # this plotter keeps its own theme: Render only runs have no vessel surface
         self.plotter = QtInteractor(None, auto_update=False, off_screen=False, theme=theme, lighting="none")
         self.plotter.setAcceptDrops(False)
         self.plotter.enable_trackball_style()
@@ -176,7 +177,8 @@ class RunViewer(QMainWindow):
         pv.global_theme.allow_empty_mesh = True
         self.vessel_mesh = pv.read(vessel_mesh) if vessel_mesh is not None else pv.PolyData()
         self.vessel_actor = self.plotter.add_mesh(
-            self.vessel_mesh, color="#9fb3c8", opacity=.25, smooth_shading=True, name="reconstructed_vessels",
+            self.vessel_mesh, color="#9fb3c8", opacity=.25, smooth_shading=self.vessel_mesh.n_cells > 0,
+            name="reconstructed_vessels",
             ambient=.35, diffuse=.75, specular=.1, reset_camera=False)
         self.marker = self.plotter.add_mesh(pv.Sphere(radius=1., theta_resolution=24, phi_resolution=12),
                                             color="white", style="wireframe", line_width=1.5, lighting=False,
@@ -830,7 +832,8 @@ class RunViewer(QMainWindow):
             return np.ascontiguousarray(pixels[::-1, :, :3])  # VTK rows start at the bottom
         try:
             vessels = off.add_mesh(self.vessel_mesh, color="#9fb3c8", opacity=self.vessel_actor.prop.opacity,
-                                   smooth_shading=True, ambient=.35, diffuse=.75/3.9, specular=.1/3.9, reset_camera=False)
+                                   smooth_shading=self.vessel_mesh.n_cells > 0, ambient=.35, diffuse=.75/3.9,
+                                   specular=.1/3.9, reset_camera=False)
             vessels.SetVisibility(self.vessel_actor.GetVisibility())
             spheres = ReferenceBubbles(off)
             apply_release_lights(off)

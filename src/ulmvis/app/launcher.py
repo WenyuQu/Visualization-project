@@ -235,7 +235,8 @@ class LauncherWindow(QMainWindow):
         view_icon = QLabel("◇")
         view_icon.setStyleSheet("color:#6b7a8f; font-size:16px;")
         grid.addWidget(view_icon, len(self.rows), 0)
-        grid.addWidget(QLabel("Open 3D viewer · vessels + bubbles"), len(self.rows), 1)
+        self.view_label = QLabel("Open 3D viewer · vessels + bubbles")
+        grid.addWidget(self.view_label, len(self.rows), 1)
         b.addLayout(grid)
         buttons = QHBoxLayout()
         self.cancel_button = QPushButton("Cancel")
@@ -400,6 +401,7 @@ class LauncherWindow(QMainWindow):
         self.run_title.setText(f"{value['name']} · {len(value['tracks'])} files"
                                + (f" · SL_link {scale['sl_unit_um']:g} µm, {scale['sl_frame_ms']:g} ms" if scale else ""))
         used = {s.key for s in pipeline.stages(run)}
+        self.view_label.setText("Open 3D viewer · " + ("vessels + bubbles" if pipeline.has_vessels(run) else "bubbles"))
         for key, row in self.rows.items():
             info = value["stages"].get(key, {})
             if key not in used:

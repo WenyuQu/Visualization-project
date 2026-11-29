@@ -19,16 +19,18 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
 REPO = Path(__file__).resolve().parents[1]
 JERMAN = Path("reconstruction/jerman_vesselvio")
 RAT_APP = Path("rendering/rat_brain_viewer/app")
+REFERENCE_V1 = Path("rendering/refrence_v1")  # Rongxi's colours and sizes for the Spheres style
 NATIVE = ("raw_reader.dll", "particle_d3d11.dll", "soft_d3d11.dll", "bead_d3d11.dll", "layer_d3d11.dll")
 VC_RUNTIME = ("msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "vcomp140.dll", "concrt140.dll",
               "vcruntime140.dll", "vcruntime140_1.dll")
 SKIP_PARTS = {"__pycache__", ".pytest_cache", ".git"}
-SKIP_STDLIB = {"site-packages", "test", "idlelib", "tkinter", "turtledemo"}
+SKIP_STDLIB = {"site-packages"}  # the rest of the standard library is copied whole
 
 LAUNCHER_CS = r'''
 using System;
@@ -101,7 +103,8 @@ if errorlevel 1 pause
 
 README = '''ULM App (portable, Windows 10/11 x64)
 
-1. Extract the whole ZIP to a folder you can write to (not Program Files).
+1. Extract the whole ZIP to a short folder you can write to, such as C:\\ULM_App or D:\\ULM_App
+   (not Program Files; the folder path must be at most {room} characters long).
 2. Double-click "ULM App.exe".
    (No exe? Double-click START_ULM_APP.cmd.)
 
@@ -166,6 +169,7 @@ def copy_python(venv: Path, target: Path, extra_pth: str | None = None):
         return False
     print(f"  packages {site}", flush=True)
     copy_tree(site, out, skip, compiled=True)
+    out.mkdir(parents=True, exist_ok=True)
     if extra_pth:
         (out/"ulmvis-portable.pth").write_text(extra_pth+"\n", encoding="ascii")
 
@@ -179,6 +183,7 @@ def copy_program(out: Path):
     copy_tree(REPO/"src", out/"src", skip=lambda rel: rel.parts[0].endswith(".egg-info"))
     copy_tree(REPO/JERMAN, out/JERMAN, skip=lambda rel: rel.parts[0] == ".venv314")
     copy_tree(REPO/RAT_APP, out/RAT_APP, skip=lambda rel: rel.suffix.lower() in {".lib", ".exp", ".obj"})
+    copy_tree(REPO/REFERENCE_V1, out/REFERENCE_V1)
 
 
 def copy_native(out: Path, release: Path | None) -> list[str]:
@@ -214,18 +219,115 @@ def build_exe(out: Path) -> bool:
     return True
 
 
+CHECK_COMMON = r'''
+import importlib, os, sys
+from pathlib import Path
+REPO, OUT = Path(sys.argv[1]), Path(sys.argv[2])
+outside = set()
+def watch(event, args):  # nothing may be read from the checkout the folder was built from
+    if event in ("open", "os.listdir", "os.scandir") and args and isinstance(args[0], (str, os.PathLike)):
+        try:
+            Path(os.fspath(args[0])).resolve().relative_to(REPO.resolve())
+            outside.add(os.fspath(args[0]))
+        except (ValueError, OSError):
+            pass
+sys.addaudithook(watch)
+failed = []
+def need(name):
+    try:
+        importlib.import_module(name)
+    except Exception as error:
+        failed.append(f"{name}: {type(error).__name__}: {error}")
+def finish(label):
+    if outside:
+        failed.append("read from the checkout instead of the folder: " + ", ".join(sorted(outside)[:5]))
+    if failed:
+        print("  " + label + " FAILED:\n    " + "\n    ".join(failed), flush=True)
+        sys.exit(1)
+    print("  " + label + ": ok", flush=True)
+'''
+
+CHECK_APP = CHECK_COMMON + r'''
+import ctypes, pkgutil
+for name in ("PySide6.QtWidgets", "pyvista", "pyvistaqt", "vtkmodules.vtkRenderingOpenGL2", "numba", "cv2", "scipy",
+             "imageio.v2", "imageio_ffmpeg"):
+    need(name)
+# the start window, the stages, the viewer, its styles, the film and the Spheres style (Rongxi's reference code)
+for name in ("ulmvis.app.launcher", "ulmvis.app.pipeline", "ulmvis.app.config", "ulmvis.app.run_viewer",
+             "ulmvis.measured.rat_playback", "ulmvis.measured.styles", "ulmvis.measured.film",
+             "ulmvis.rendering.plotter", "ulmvis.rendering.reference_bubbles", "ulmvis.rendering.fittedflow_look",
+             "ulmvis.fittedflow.reference_style", "ulmvis.fittedflow.coloring"):
+    need(name)
+if not failed:
+    import ulmvis, numba, imageio_ffmpeg
+    from ulmvis.app import pipeline
+    from ulmvis.measured import styles
+    if Path(ulmvis.__file__).resolve().parents[1] != (OUT/"src").resolve():
+        failed.append(f"ulmvis loaded from {ulmvis.__file__}, not from the folder")
+    if pipeline.checkout_root().resolve() != OUT.resolve():
+        failed.append(f"the app looks for its parts in {pipeline.checkout_root()}, not in the folder")
+    for path in (pipeline.jerman_python(), pipeline.jerman_dir()/"reconstruct.py",
+                 Path(pipeline.__file__).parents[1]/"measured"/"prepare_bubbles.py",
+                 styles.viewer_app()/"dataset_spec.json", Path(imageio_ffmpeg.get_ffmpeg_exe())):
+        if not Path(path).is_file():
+            failed.append(f"missing: {path}")
+    app = styles.viewer_app()
+    sys.path.insert(0, str(app))
+    for name in ("renderer", "selection", "acquisition", "motion", "speed_colour", "visibility", "mat_input",
+                 "packing", "picking", "beads", "bead_gpu", "layer_gpu", "soft_lighting", "lighting"):
+        need(name)
+    for dll in sorted(app.glob("*.dll")):  # the GPU renderers load (their DirectX dependencies are part of Windows)
+        try:
+            ctypes.WinDLL(str(dll))
+        except OSError as error:
+            failed.append(f"{dll.name} does not load: {error}")
+    if numba.njit(lambda x: x+1)(1) != 2:
+        failed.append("numba does not compile")
+others = []
+for info in pkgutil.walk_packages(importlib.import_module("ulmvis").__path__, "ulmvis."):
+    try:
+        importlib.import_module(info.name)
+    except Exception as error:  # not used by the app: reported only
+        others.append(f"{info.name}: {type(error).__name__}")
+if others:
+    print("  (not used by the app, do not load: " + ", ".join(others) + ")", flush=True)
+finish("app environment")
+'''
+
+CHECK_JERMAN = CHECK_COMMON + r'''
+for name in ("numpy", "scipy", "numba", "h5py", "cv2", "igraph", "skimage", "vtk"):
+    need(name)
+app = OUT/"rendering"/"rat_brain_viewer"/"app"
+sys.path.insert(0, str(app))
+for name in ("mat_input", "renderer", "selection", "visibility"):  # what prepare_bubbles.py uses
+    need(name)
+sys.path.insert(0, str(OUT/"reconstruction"/"jerman_vesselvio"))
+sys.path.insert(0, str(OUT/"reconstruction"/"jerman_vesselvio"/"third_party"/"VesselVio"))
+for name in ("core.inputs", "core.enhance", "core.geometry", "core.sections", "core.topology", "core.votes"):
+    need(name)
+if not failed:
+    import numba
+    if numba.njit(lambda x: x+1)(1) != 2:
+        failed.append("numba does not compile")
+finish("reconstruction and bubbles environment")
+'''
+
+
 def check(out: Path):
+    """Loads, from the new folder only, every part the start window, the three stages and the viewer use."""
     print("Checking", flush=True)
-    app = out/"runtime"/"python.exe"
-    jerman = out/JERMAN/".venv314"/"Scripts"/"python.exe"
     env = {k: v for k, v in os.environ.items() if k not in {"PYTHONPATH", "PYTHONHOME"}}
-    code = ("from pathlib import Path; import PySide6, pyvista, pyvistaqt, numba, cv2, imageio; "
-            "from ulmvis.app import pipeline, launcher, run_viewer; "
-            "assert Path(pipeline.checkout_root()).resolve() == Path(r'%s').resolve(), pipeline.checkout_root(); "
-            "print('  app:', pipeline.jerman_python())") % out
-    subprocess.run([str(app), "-I", "-c", code], check=True, cwd=out/"runtime", env=env)
-    subprocess.run([str(jerman), "-I", "-c", "import numpy, scipy, numba, h5py, cv2, igraph, skimage, vtk; "
-                    "print('  reconstruction and bubbles: ok')"], check=True, cwd=out, env=env)
+    env["PYTHONNOUSERSITE"] = "1"
+    scratch = Path(tempfile.mkdtemp(prefix="ulm_check_"))
+    try:
+        for python, script, name in ((out/"runtime"/"python.exe", CHECK_APP, "check_app.py"),
+                                     (out/JERMAN/".venv314"/"Scripts"/"python.exe", CHECK_JERMAN, "check_jerman.py")):
+            (scratch/name).write_text(script, encoding="utf-8")
+            result = subprocess.run([str(python), "-I", str(scratch/name), str(REPO), str(out)], cwd=scratch, env=env)
+            if result.returncode != 0:
+                raise SystemExit(f"The folder {out} is not usable (see above). Nothing was zipped.")
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 def archive(out: Path, zip_path: Path):
@@ -265,13 +367,18 @@ def main(argv=None) -> int:
     print("Wenyu's environment", flush=True)
     copy_python(jerman_venv, out/JERMAN/".venv314"/"Scripts")
     (out/"START_ULM_APP.cmd").write_text(START_CMD.replace("\n", "\r\n"), encoding="ascii")
-    (out/"README.txt").write_text(README.replace("\n", "\r\n"), encoding="utf-8")
+    longest = max(len(str(p.relative_to(out))) for p in out.rglob("*"))
+    room = 259 - 2 - len(out.name) - longest  # <folder>\<name>\<longest>: Windows paths: 259 characters unless long paths are enabled
+    (out/"README.txt").write_text(README.format(room=max(room, 0)).replace("\n", "\r\n"), encoding="utf-8")
     (out/"workspace").mkdir()
     print("ULM App.exe", flush=True)
     exe = build_exe(out)
     check(out)
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
     print(f"Done: {out} ({size/1024**3:.1f} GB)", flush=True)
+    print(f"  Others must extract it into a folder path of at most {max(room, 0)} characters (see README.txt)", flush=True)
+    if room < 40:
+        print("  WARNING: very little room for the folder path; build into a shorter folder name", flush=True)
     print("  Start: " + ("ULM App.exe" if exe else "START_ULM_APP.cmd"), flush=True)
     if missing:
         print("  Without the rat-brain viewer's GPU DLLs (" + ", ".join(missing) + "): its styles use the CPU. "
