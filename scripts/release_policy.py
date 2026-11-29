@@ -18,6 +18,11 @@ SCRIPTS={"audit_release.py","check_package.py","release_policy.py","validate_mod
 DENIED_SUFFIXES={".pyc",".pyo",".npz",".npy",".mat",".zip",".mp4",".h5",".hdf5",".vtu",".vtp",".log",".crdownload",".pem",".key",".pfx"}
 
 
+RAT_BRAIN_DIR = Path("rendering/rat_brain_viewer")
+RAT_BRAIN_ENTRIES = {".gitignore", "README.md", "START_VIEWER.cmd", "README.txt", "build_windows.py", "requirements-win-py314.txt"}
+RAT_BRAIN_SOURCE_SUFFIXES = {".py", ".cpp", ".h", ".hlsl"}
+
+
 def candidate(relative:str)->bool:
     p=Path(relative)
     if p.suffix.lower() in DENIED_SUFFIXES or "__pycache__" in p.parts or any(part.endswith(".egg-info") for part in p.parts):return False
@@ -26,6 +31,10 @@ def candidate(relative:str)->bool:
         return name in JERMAN_FILES or (
             p.suffix == ".py" and name.rpartition("/")[0] in {"core", "third_party/VesselVio/library"}
         )
+    if p.parent == RAT_BRAIN_DIR:
+        return p.name in RAT_BRAIN_ENTRIES
+    if p.parent == RAT_BRAIN_DIR / "app":
+        return p.name == "dataset_spec.json" or p.suffix in RAT_BRAIN_SOURCE_SUFFIXES
     if relative in ROOT_FILES:return True
     if relative.startswith(TREES):return True
     if relative.startswith("docs/") and relative[5:] in DOCS:return True
@@ -36,4 +45,7 @@ def candidates(root:Path)->list[Path]:
     paths=[root/name for name in ROOT_FILES if (root/name).is_file()]
     for tree in ("src/ulmvis","configs/ulmvis","tests_modular",".github","requirements","docs","scripts",JERMAN_DIR):
         paths.extend(p for p in (root/tree).rglob("*") if p.is_file() and candidate(p.relative_to(root).as_posix()))
+    viewer = root / RAT_BRAIN_DIR
+    paths.extend(viewer / name for name in RAT_BRAIN_ENTRIES if (viewer / name).is_file())
+    paths.extend(p for p in (viewer / "app").glob("*") if p.is_file() and candidate(p.relative_to(root).as_posix()))
     return sorted(set(paths))
