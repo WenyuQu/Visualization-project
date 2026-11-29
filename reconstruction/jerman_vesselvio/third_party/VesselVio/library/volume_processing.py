@@ -17,7 +17,8 @@ from library import lee94, radii_corrections as RadCor
 
 from numba import njit, prange
 from scipy.ndimage import label
-from skimage.morphology import skeletonize_3d
+# Modified 2026-11-28 for the scikit-image Lee skeletonization API.
+from skimage.morphology import skeletonize as skimage_skeletonize
 
 
 #######################
@@ -309,10 +310,9 @@ def skeletonize(volume, verbose=False):
         t = pf()
         print("Skeletonizing...", end="\r")
 
-    # skeleton = skeletonize_3d(volume)
     if volume.ndim == 2:
         # Didn't configure my implementation for 2D datasets.
-        skeleton = skeletonize_3d(volume)
+        skeleton = skimage_skeletonize(volume, method="lee")
     else:
         skeleton = np.ascontiguousarray(volume.copy())
         skeleton = lee94.skeletonize(skeleton, verbose=verbose)

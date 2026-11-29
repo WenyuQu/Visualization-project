@@ -15,7 +15,8 @@ from time import perf_counter as pf
 import nibabel
 import numpy as np
 from numba import njit, prange
-from skimage.morphology import skeletonize_3d
+# Modified 2026-11-28 for the scikit-image Lee skeletonization API.
+from skimage.morphology import skeletonize as skimage_skeletonize
 
 
 ###########################
@@ -571,6 +572,6 @@ if __name__ == "__main__":
     print("IAC")
     volume = load_volume()
     t = pf()
-    skeleton = skeletonize_3d(volume)
+    skeleton = skimage_skeletonize(volume, method="lee")
     print(pf() - t)
     print(build_Euler_key())

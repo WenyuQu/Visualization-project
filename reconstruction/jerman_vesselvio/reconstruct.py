@@ -1,5 +1,6 @@
 """Run Wenyu's Jerman + VesselVio native-lumen reconstruction from new trajectories."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
@@ -32,11 +33,20 @@ def scan_bounds(source, names, args):
     return origin, shape
 
 
-def write_votes(source, names, out, origin, shape, args):
-    count_dtype = np.min_scalar_type(len(names))
-    total = np.lib.format.open_memmap(out/"track_votes.npy", "w+", np.uint32, tuple(shape))
-    supports = np.lib.format.open_memmap(out/"file_support.npy", "w+", count_dtype, tuple(shape))
-    last = np.zeros(total.size, dtype=count_dtype)
+@contextmanager
+def output_grid(path, dtype, shape):
+    # The NPY header needs a literal tuple of Python integers.
+    volume = np.lib.format.open_memmap(path, mode="w+", dtype=dtype, shape=tuple(int(n) for n in shape))
+    try:
+        yield volume
+        volume.flush()
+    finally:
+        # Windows requires the mapping to close before the result directory can be renamed.
+        volume._mmap.close()
+
+
+def write_votes(source, names, total, supports, origin, shape, args):
+    last = np.zeros(total.size, dtype=supports.dtype)
     summed, support = total.ravel(), supports.ravel()
     records = []
     for block, name in enumerate(names, 1):
@@ -66,16 +76,14 @@ def write_votes(source, names, out, origin, shape, args):
                 last[new] = block
         records.append(dict(file=name, sha256=digest, tracks=number, rows=rows, finite_rows=finite))
         print(f"Acquisition {block}/{len(names)}: {number} tracks", flush=True)
-    total.flush()
-    supports.flush()
     if not any(r["finite_rows"] for r in records):
         raise ValueError("The input contains no finite positions with timestamps.")
-    return total, records
+    return records
 
 
-def segment(votes_volume, out):
+def segment(votes_volume, out, score, mask):
     _, clip = enhance.input_histogram(votes_volume)
-    score, maxima, peak = enhance.enhance(votes_volume, out, clip, sqrt_density=True)
+    maxima, peak = enhance.enhance(votes_volume, score, out, clip, sqrt_density=True)
     labels, n = ndimage.label(score >= 0.10, structure=np.ones((3, 3, 3), dtype=np.uint8))
     counts = np.zeros(n + 1, dtype=np.int64)
     for slab in np.array_split(labels, max(1, len(labels)//12)):
@@ -84,14 +92,12 @@ def segment(votes_volume, out):
     keep[0] = False
     lookup = np.cumsum(keep, dtype=np.int32)
     lookup[~keep] = 0
-    mask = np.lib.format.open_memmap(out/"vessel_mask.npy", "w+", np.uint8, votes_volume.shape)
     for start in range(0, len(labels), 12):
         slab = labels[start:start+12]
         slab[:] = lookup[slab]
         mask[start:start+12] = slab > 0
-    mask.flush()
-    return mask, labels, dict(vote_cap=clip, global_curvatures=maxima, score_peak=peak,
-                              mask_voxels=int(counts[keep].sum()), mask_components=int(keep.sum()))
+    return labels, dict(vote_cap=clip, global_curvatures=maxima, score_peak=peak,
+                        mask_voxels=int(counts[keep].sum()), mask_components=int(keep.sum()))
 
 
 def run(args, out):
@@ -105,18 +111,24 @@ def run(args, out):
         origin, shape = scan_bounds(source, names, args)
     else:
         origin, shape = np.asarray(args.origin_mm, dtype=float), np.asarray(args.shape, dtype=np.int64)
-    print(f"20 um grid, XYZ dimensions {tuple(shape)}", flush=True)
-    votes_volume, records = write_votes(source, names, out, origin, shape, args)
-    mask, labels, segmentation = segment(votes_volume, out)
-    geometry = write_geometry(out, mask, labels, origin + STEP / 2)
-    report = dict(method="Jerman (Wenyu), native lumen and VesselVio graph", input_files=records,
+    print(f"20 um grid, XYZ dimensions {shape.tolist()}", flush=True)
+    with output_grid(out/"vessel_mask.npy", np.uint8, shape) as mask:
+        with output_grid(out/"track_votes.npy", np.uint32, shape) as votes_volume:
+            with output_grid(out/"file_support.npy", np.min_scalar_type(len(names)), shape) as supports:
+                records = write_votes(source, names, votes_volume, supports, origin, shape, args)
+            track_voxel_votes = int(votes_volume.sum(dtype=np.uint64))
+            with output_grid(out/"vesselness.npy", np.float32, shape) as score:
+                labels, segmentation = segment(votes_volume, out, score, mask)
+        geometry = write_geometry(out, mask, labels, origin + STEP / 2)
+    report = dict(method="Jerman (Wenyu), native lumen and VesselVio graph",
+                  python_version=sys.version.split()[0], input_files=records,
                   tracks=sum(item["tracks"] for item in records), rows=sum(item["rows"] for item in records),
                   grid=dict(origin_edge_mm=origin.tolist(), spacing_mm=STEP, shape_xyz=shape.tolist()),
                   parameters=dict(scales_um=[20,40,60,80], tau=enhance.TAU, threshold=0.10,
                                   min_component_voxels=27, connectivity=26, sqrt_normalized_votes=True,
                                   max_interpolation_ms=10, max_interpolation_mm=.15,
                                   sl_unit_um=args.sl_unit_um, sl_frame_ms=args.sl_frame_ms),
-                  track_voxel_votes=int(votes_volume.sum(dtype=np.uint64)), **segmentation, **geometry)
+                  track_voxel_votes=track_voxel_votes, **segmentation, **geometry)
     (out/"run.json").write_text(json.dumps(report, indent=2, allow_nan=False)+"\n", encoding="utf-8")
 
 
