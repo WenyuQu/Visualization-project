@@ -34,8 +34,9 @@ QProgressBar::chunk { background:#3a86d4; border-radius:3px; }
 QProgressBar#thin { min-height:6px; max-height:6px; border:none; }
 QLabel#muted { color:#93a5bb; font-size:12px; }
 """
-ICONS = {"pending": "○", "running": "◐", "done": "✓", "failed": "✗", "cancelled": "■"}
-COLORS = {"pending": "#6b7a8f", "running": "#4b9be8", "done": "#5fc58a", "failed": "#e5646b", "cancelled": "#d0a24c"}
+ICONS = {"pending": "○", "running": "◐", "done": "✓", "failed": "✗", "cancelled": "■", "skipped": "–"}
+COLORS = {"pending": "#6b7a8f", "running": "#4b9be8", "done": "#5fc58a", "failed": "#e5646b", "cancelled": "#d0a24c",
+          "skipped": "#6b7a8f"}
 
 
 def _size(n: int) -> str:
@@ -179,8 +180,13 @@ class LauncherWindow(QMainWindow):
         d.addLayout(form)
         self.start_button = QPushButton("Reconstruct and render")
         self.start_button.setObjectName("primary")
-        self.start_button.clicked.connect(self.start_new)
-        d.addWidget(self.start_button)
+        self.start_button.clicked.connect(lambda: self.start_new(vessels=True))
+        self.render_button = QPushButton("Render only")
+        self.render_button.clicked.connect(lambda: self.start_new(vessels=False))
+        start = QHBoxLayout()
+        start.addWidget(self.start_button, 1)
+        start.addWidget(self.render_button, 1)
+        d.addLayout(start)
         layout.addWidget(data, stretch=3)
         runs = QGroupBox("Previous runs")
         r = QVBoxLayout(runs)
@@ -323,6 +329,7 @@ class LauncherWindow(QMainWindow):
                                      + ("ready" if ok else f"need {pipeline.MIN_FILES}–{pipeline.MAX_FILES}"))
         self.selection_label.setStyleSheet("color:#5fc58a;" if ok else "color:#d0a24c;")
         self.start_button.setEnabled(ok and self.workspace is not None and self.process is None)
+        self.render_button.setEnabled(self.start_button.isEnabled())
 
     # --- previous runs -------------------------------------------------------------------
     def refresh_runs(self):
@@ -375,10 +382,11 @@ class LauncherWindow(QMainWindow):
             self.open_viewer(run)
 
     # --- running stages ------------------------------------------------------------------
-    def start_new(self):
+    def start_new(self, vessels: bool = True):
         try:
             run = pipeline.create_run(self.workspace, self.name_edit.text().strip(), self.selected_files(),
-                                      sl_unit_um=self.unit_spin.value(), sl_frame_ms=self.frame_spin.value())
+                                      sl_unit_um=self.unit_spin.value(), sl_frame_ms=self.frame_spin.value(),
+                                      vessels=vessels)
         except (ValueError, FileExistsError, FileNotFoundError, OSError) as error:
             QMessageBox.warning(self, "Cannot start", str(error))
             return
@@ -392,9 +400,13 @@ class LauncherWindow(QMainWindow):
         scale = pipeline.sl_scale(run)
         self.run_title.setText(f"{value['name']} · {len(value['tracks'])} files"
                                + (f" · SL_link {scale['sl_unit_um']:g} µm, {scale['sl_frame_ms']:g} ms" if scale else ""))
+        used = {s.key for s in pipeline.stages(run)}
         for key, row in self.rows.items():
             info = value["stages"].get(key, {})
-            if row.stage.done(run):
+            if key not in used:
+                row.set("skipped", 0.)
+                row.time.setText("")
+            elif row.stage.done(run):
                 row.set("done", 1., info.get("elapsed_s"))
             elif info.get("status") in ("failed", "cancelled"):
                 row.set(info["status"], 0., info.get("elapsed_s"))
@@ -537,6 +549,8 @@ class LauncherWindow(QMainWindow):
         self.cancel_button.setEnabled(busy)
         self.start_button.setEnabled(not busy and self.workspace is not None
                                      and pipeline.MIN_FILES <= len(self.selected_files()) <= pipeline.MAX_FILES)
+        if hasattr(self, "render_button"):
+            self.render_button.setEnabled(self.start_button.isEnabled())
         if hasattr(self, "open_button"):
             self.open_button.setEnabled(not busy and self._selected_run() is not None)
 
@@ -568,7 +582,8 @@ class LauncherWindow(QMainWindow):
             configure_runtime(run)
             token = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")+"_"+uuid4().hex[:8]
             session = config.path("exports")/("viewer_"+token)
-            window = RunViewer(measured=pipeline.bubble_cache(run), vessel_mesh=run/pipeline.VESSEL_MESH, session=session,
+            vessels = run/pipeline.VESSEL_MESH if pipeline.has_vessels(run) else None
+            window = RunViewer(measured=pipeline.bubble_cache(run), vessel_mesh=vessels, session=session,
                                run_name=run.name, vessel_note=self._vessel_note(run))
         except Exception as error:  # show any loading problem instead of closing the launcher
             QMessageBox.critical(self, "Cannot open viewer", f"{type(error).__name__}: {error}")

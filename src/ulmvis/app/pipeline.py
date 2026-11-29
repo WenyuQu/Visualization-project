@@ -213,16 +213,25 @@ BY_KEY = {stage.key: stage for stage in STAGES}
 _OUTPUTS = {"reconstruct": (JERMAN,), "bubbles": (MEASURED,)}
 
 
+def has_vessels(run: Path) -> bool:
+    """False for a *Render only* run: no reconstruction, the viewer shows the bubbles alone."""
+    return read_run(run).get("vessels", True) is not False
+
+
+def stages(run: Path) -> tuple[Stage, ...]:
+    return STAGES if has_vessels(run) else tuple(s for s in STAGES if s.key != "reconstruct")
+
+
 def overall(run: Path, current: str | None = None, fraction: float | None = None) -> float:
-    total = sum(s.weight for s in STAGES)
-    value = sum(s.weight for s in STAGES if s.done(run))
+    total = sum(s.weight for s in stages(run))
+    value = sum(s.weight for s in stages(run) if s.done(run))
     if current is not None and not BY_KEY[current].done(run) and fraction is not None:
         value += BY_KEY[current].weight*fraction
     return value/total
 
 
 def pending(run: Path) -> list[Stage]:
-    return [s for s in STAGES if not s.done(run)]
+    return [s for s in stages(run) if not s.done(run)]
 
 
 def command(run: Path, stage: str) -> list[str]:
@@ -303,7 +312,7 @@ def check_selection(files: list[Path]) -> list[TrackChoice]:
 
 
 def create_run(workspace: Path, name: str, files: list[Path], *, sl_unit_um: float = SL_DEFAULTS["sl_unit_um"],
-               sl_frame_ms: float = SL_DEFAULTS["sl_frame_ms"]) -> Path:
+               sl_frame_ms: float = SL_DEFAULTS["sl_frame_ms"], vessels: bool = True) -> Path:
     """Create the run folder and its config; the file links themselves are the 'prepare' stage."""
     from .config import preset, validate
     if not _NAME.match(name):
@@ -326,7 +335,7 @@ def create_run(workspace: Path, name: str, files: list[Path], *, sl_unit_um: flo
     (run/CONFIG_NAME).write_text(json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8")
     write_run(run, {"schema": RUN_SCHEMA, "name": name, "created": now(),
                     "tracks": [{"name": c.name, "source": str(c.path), "bytes": c.path.stat().st_size} for c in choices],
-                    "sl_unit_um": float(sl_unit_um), "sl_frame_ms": float(sl_frame_ms), "stages": {}})
+                    "sl_unit_um": float(sl_unit_um), "sl_frame_ms": float(sl_frame_ms), "vessels": bool(vessels), "stages": {}})
     return run
 
 

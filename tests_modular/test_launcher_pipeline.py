@@ -129,6 +129,18 @@ def test_list_runs_reports_progress_and_errors(files, tmp_path):
     assert (summary.name, summary.next_stage, summary.last_error, summary.complete) == ("r", "reconstruct", "boom", False)
 
 
+def test_render_only_skips_the_reconstruction(files, tmp_path):
+    run = pipeline.create_run(tmp_path/"ws", "bubbles_only", files[:2], vessels=False)
+    assert not pipeline.has_vessels(run)
+    assert [s.key for s in pipeline.pending(run)] == ["prepare", "bubbles"]
+    (run/pipeline.BY_KEY["prepare"].marker).parent.mkdir(parents=True, exist_ok=True)
+    (run/pipeline.BY_KEY["prepare"].marker).touch()
+    weights = {s.key: s.weight for s in pipeline.STAGES}
+    assert pipeline.overall(run) == pytest.approx(weights["prepare"]/(weights["prepare"]+weights["bubbles"]))
+    full = pipeline.create_run(tmp_path/"ws", "with_vessels", files[:2])
+    assert pipeline.has_vessels(full) and [s.key for s in pipeline.pending(full)] == ["prepare", "reconstruct", "bubbles"]
+
+
 def test_pipeline_imports_no_qt_or_vtk():
     code = ("import sys; import ulmvis.app.pipeline; "
             "assert not any(n.startswith(('PySide6','pyvista','vtkmodules')) for n in sys.modules)")

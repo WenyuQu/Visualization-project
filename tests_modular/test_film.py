@@ -15,7 +15,7 @@ def views():
 def test_turn_then_zoom_then_hold():
     full, detail = views()
     times = film.frame_times()
-    assert len(times) == film.FPS*film.SECONDS == 450 and film.SIZE == (1920, 1080)
+    assert len(times) == film.FPS*film.SECONDS == 450 and film.SIZE == (1920, 1080) and film.QUALITY == 8
     start, turned = film.shot(0., full, detail), film.shot(film.TURN_END, full, detail)
     for shot in (start, turned):  # the turn ends where it started: one full turn
         assert np.allclose(shot.axes, full.axes) and np.allclose(shot.center, full.center) and shot.height == 10.
@@ -37,3 +37,13 @@ def test_every_frame_is_a_proper_camera():
         heights.append(shot.height)
     zoom = np.array(heights)[(film.frame_times() > film.TURN_END)]
     assert np.all(np.diff(zoom) <= 1e-12)  # only ever closer
+
+
+def test_settings_range():
+    assert [name for name, _ in film.RESOLUTIONS] == ["720p", "1080p", "1440p", "4K"]
+    assert dict(film.RESOLUTIONS)["4K"] == (3840, 2160) and film.SIZE in dict(film.RESOLUTIONS).values()
+    assert len(film.frame_times(60)) == 900 and len(film.frame_times(15)) == 225
+    assert film.frame_times(60)[-1] < film.SECONDS
+    for bad in (14, 61):
+        with pytest.raises(ValueError):
+            film.frame_times(bad)
