@@ -1,4 +1,4 @@
-"""``ulm-app``: start window. Pick track files, reconstruct (Rongxi), prepare playback, then open the viewer.
+"""``ulm-app``: start window. Pick track files, reconstruct (Wenyu), read the measured bubbles, then open the viewer.
 
 Each stage runs as its own process (``QProcess``) so the window stays responsive and a
 stage can be cancelled; ``ulmvis.app.pipeline`` holds the stage list and progress rules.
@@ -13,7 +13,7 @@ from time import monotonic
 from uuid import uuid4
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
-from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QGroupBox,
+from PySide6.QtWidgets import (QApplication, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout, QGroupBox,
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow,
                                QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSplitter,
                                QVBoxLayout, QWidget)
@@ -106,7 +106,7 @@ class LauncherWindow(QMainWindow):
         title = QLabel("ULMvis")
         title.setStyleSheet("font-size:20px; font-weight:700;")
         header.addWidget(title)
-        header.addWidget(QLabel("Select tracks → reconstruct vessels (Rongxi) → fitted-flow bubbles (Jerry) → explore in 3D"))
+        header.addWidget(QLabel("Select tracks → reconstruct vessels (Wenyu) → measured bubbles (rat-brain viewer) → explore in 3D"))
         header.addStretch()
         self.workspace_label = QLabel()
         self.workspace_label.setObjectName("muted")
@@ -152,13 +152,30 @@ class LauncherWindow(QMainWindow):
         self.selection_label.setObjectName("muted")
         d.addWidget(self.selection_label)
         form = QGridLayout()
-        form.addWidget(QLabel("Observed bubbles from"), 0, 0)
-        self.bubble_box = QComboBox()
-        self.bubble_box.setToolTip("Observed bubbles show the detections of one track file; the vessels use all checked files")
-        form.addWidget(self.bubble_box, 0, 1)
-        form.addWidget(QLabel("Run name"), 1, 0)
+        # Wenyu's --sl-unit-um / --sl-frame-ms (his code refuses SL_link files without them).
+        self.unit_spin = QDoubleSpinBox()
+        self.unit_spin.setRange(.001, 10000)
+        self.unit_spin.setDecimals(3)
+        self.unit_spin.setValue(pipeline.SL_DEFAULTS["sl_unit_um"])
+        self.unit_spin.setSuffix(" µm per native unit")
+        self.frame_spin = QDoubleSpinBox()
+        self.frame_spin.setRange(.001, 10000)
+        self.frame_spin.setDecimals(3)
+        self.frame_spin.setValue(pipeline.SL_DEFAULTS["sl_frame_ms"])
+        self.frame_spin.setSuffix(" ms per frame")
+        form.addWidget(QLabel("SL_link spacing"), 0, 0)
+        form.addWidget(self.unit_spin, 0, 1)
+        form.addWidget(QLabel("SL_link frame interval"), 1, 0)
+        form.addWidget(self.frame_spin, 1, 1)
+        note = QLabel("For SL_link files. Wenyu's reconstruction always uses them; the bubbles use them only for "
+                      "SL_link files without calibration of their own (a verified rat_brain_250225 file has its own "
+                      "preset: 9 µm, conditional, and 2.5 ms). tracks files keep their own times.")
+        note.setObjectName("muted")
+        note.setWordWrap(True)
+        form.addWidget(note, 2, 0, 1, 2)
+        form.addWidget(QLabel("Run name"), 3, 0)
         self.name_edit = QLineEdit(self._default_name())
-        form.addWidget(self.name_edit, 1, 1)
+        form.addWidget(self.name_edit, 3, 1)
         d.addLayout(form)
         self.start_button = QPushButton("Reconstruct and render")
         self.start_button.setObjectName("primary")
@@ -198,7 +215,7 @@ class LauncherWindow(QMainWindow):
         self.overall.setRange(0, 1000)
         self.overall.setFormat("0%")
         b.addWidget(self.overall)
-        self.activity = QLabel("Choose 4–16 track files, then press Reconstruct and render.")
+        self.activity = QLabel(f"Choose {pipeline.MIN_FILES}–{pipeline.MAX_FILES} track files, then press Reconstruct and render.")
         self.activity.setObjectName("muted")
         b.addWidget(self.activity)
         line = QFrame()
@@ -300,13 +317,6 @@ class LauncherWindow(QMainWindow):
 
     def _selection_changed(self, *_):
         files = self.selected_files()
-        previous = self.bubble_box.currentData()
-        self.bubble_box.clear()
-        for path in files:
-            too_big = path.stat().st_size > pipeline.MAX_BUBBLE_SOURCE_BYTES
-            self.bubble_box.addItem(path.name+("  (too large)" if too_big else ""), str(path))
-        index = self.bubble_box.findData(previous)
-        self.bubble_box.setCurrentIndex(index if index >= 0 else 0)
         n = len(files)
         ok = pipeline.MIN_FILES <= n <= pipeline.MAX_FILES
         self.selection_label.setText(f"{n} file(s) checked · {_size(sum(p.stat().st_size for p in files))} · "
@@ -326,7 +336,7 @@ class LauncherWindow(QMainWindow):
                 state = f"stopped at {pipeline.BY_KEY[run.next_stage].title.split(' · ')[-1]}"
             else:
                 state = f"to continue: {pipeline.BY_KEY[run.next_stage].title.split(' · ')[-1]}"
-            item = QListWidgetItem(f"{'✓' if run.complete else '…'}  {run.name}    {run.files} files · bubbles {run.bubble_source} · {state}")
+            item = QListWidgetItem(f"{'✓' if run.complete else '…'}  {run.name}    {run.files} files · {state}")
             item.setData(Qt.ItemDataRole.UserRole, str(run.path))
             item.setToolTip(run.last_error or str(run.path))
             self.run_list.addItem(item)
@@ -368,7 +378,7 @@ class LauncherWindow(QMainWindow):
     def start_new(self):
         try:
             run = pipeline.create_run(self.workspace, self.name_edit.text().strip(), self.selected_files(),
-                                      Path(self.bubble_box.currentData() or ""))
+                                      sl_unit_um=self.unit_spin.value(), sl_frame_ms=self.frame_spin.value())
         except (ValueError, FileExistsError, FileNotFoundError, OSError) as error:
             QMessageBox.warning(self, "Cannot start", str(error))
             return
@@ -379,7 +389,9 @@ class LauncherWindow(QMainWindow):
     def _show_run(self, run: Path):
         self.run = run
         value = pipeline.read_run(run)
-        self.run_title.setText(f"{value['name']} · {len(value['tracks'])} files · bubbles from {value['bubble_source']}")
+        scale = pipeline.sl_scale(run)
+        self.run_title.setText(f"{value['name']} · {len(value['tracks'])} files"
+                               + (f" · SL_link {scale['sl_unit_um']:g} µm, {scale['sl_frame_ms']:g} ms" if scale else ""))
         for key, row in self.rows.items():
             info = value["stages"].get(key, {})
             if row.stage.done(run):
@@ -392,7 +404,7 @@ class LauncherWindow(QMainWindow):
         self._update_overall()
         complete = not pipeline.pending(run)
         self.viewer_button.setEnabled(complete and self.process is None)
-        failed = [v.get("error") for v in value["stages"].values() if v.get("status") == "failed"]
+        failed = [v.get("error") for k, v in value["stages"].items() if k in pipeline.BY_KEY and v.get("status") == "failed"]
         self.activity.setText("Complete. Open the viewer to explore." if complete
                               else f"Stopped: {failed[-1]}" if failed else "Not finished yet. Press Continue to resume.")
 
@@ -414,7 +426,7 @@ class LauncherWindow(QMainWindow):
         self.stage = stage = self.queue.pop(0)
         files = len(pipeline.read_run(run)["tracks"])
         self.parser = pipeline.ProgressParser(stage.key, files=files)
-        self.stage_fraction = None if stage.key in ("preprocess", "analyse") else 0.
+        self.stage_fraction = 0.
         try:
             moved = pipeline.set_aside_partial(run, stage.key)
             argv = pipeline.command(run, stage.key)
@@ -550,30 +562,17 @@ class LauncherWindow(QMainWindow):
             return
         try:
             from .config import load_config
-            from ulmvis.common.io import write_json
-            from ulmvis.data.scene_assets import SceneAssets
             from ulmvis.rendering.plotter import configure_runtime
             from .run_viewer import RunViewer
             config = load_config(pipeline.CONFIG_NAME, root=run)
             configure_runtime(run)
-            assets = SceneAssets(config.path("scene"), root=run)
-            frame = min(config.values["viewer"]["initial_frame"], len(assets.cache.records)-1)
             token = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")+"_"+uuid4().hex[:8]
             session = config.path("exports")/("viewer_"+token)
-            session.parent.mkdir(parents=True, exist_ok=True)
-            window = RunViewer(assets, session=session, vessel_mesh=run/pipeline.VESSEL_MESH,
-                                  initial_frame=frame, run_name=run.name,
-                               dataset=config.path("dataset"),
-                               vessel_note=self._vessel_note(run),
-                               centrelines=run/pipeline.CENTRELINES,
-                               fitted_inputs=(run/pipeline.FITTED_FLOW if (run/pipeline.FITTED_FLOW/"fit_input.npz").is_file()
-                                              else self.workspace/"assets"/"fittedflow" if self.workspace else None),
-                               reference_inputs=self.workspace/"assets"/"fittedflow" if self.workspace else None)
-            write_json(session/"config.json", config.values)
+            window = RunViewer(measured=pipeline.bubble_cache(run), vessel_mesh=run/pipeline.VESSEL_MESH, session=session,
+                               run_name=run.name, vessel_note=self._vessel_note(run))
         except Exception as error:  # show any loading problem instead of closing the launcher
             QMessageBox.critical(self, "Cannot open viewer", f"{type(error).__name__}: {error}")
             return
-        window.destroyed.connect(lambda *_: assets.close())
         window.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.viewers.append(window)
         window.destroyed.connect(lambda *_: self.viewers.remove(window) if window in self.viewers else None)
@@ -585,7 +584,7 @@ class LauncherWindow(QMainWindow):
     def _vessel_note(run: Path) -> str:
         files = [t["name"] for t in pipeline.read_run(run)["tracks"]]
         shown = ", ".join(f.removesuffix(".mat") for f in files[:4])+(" …" if len(files) > 4 else "")
-        return f"Rongxi's tube model (tubular_vessels.vtp) from {len(files)} track files: {shown}"
+        return f"Wenyu's Jerman reconstruction (vessel_surface.vtp) from {len(files)} track files: {shown}"
 
     def closeEvent(self, event):
         if self.process is not None:

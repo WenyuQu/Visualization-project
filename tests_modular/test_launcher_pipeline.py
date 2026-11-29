@@ -38,34 +38,34 @@ def files(tmp_path):
 
 
 def test_selection_rules(files, tmp_path):
-    with pytest.raises(ValueError, match="Select 4-16"):
-        pipeline.check_selection(files[:3], files[0])
-    with pytest.raises(ValueError, match="one of the selected"):
-        pipeline.check_selection(files[:4], tmp_path/"other.mat")
+    with pytest.raises(ValueError, match="Select 1-168"):
+        pipeline.check_selection([])
     twin = tmp_path/"twin"/files[0].name.upper()
     twin.parent.mkdir()
     twin.write_bytes(files[0].read_bytes())
     with pytest.raises(ValueError, match="same name"):
-        pipeline.check_selection(files+[twin], files[0])
-    assert [c.name for c in pipeline.check_selection(files, files[1])][1] == "tracks_002.mat"
+        pipeline.check_selection(files+[twin])
+    assert [c.name for c in pipeline.check_selection(files)][1] == "tracks_002.mat"
+    assert len(pipeline.check_selection(files[:1])) == 1  # Wenyu's method has no minimum
 
 
 def test_create_run_writes_a_valid_config_and_refuses_reuse(files, tmp_path):
-    run = pipeline.create_run(tmp_path, "first", files, files[2])
+    run = pipeline.create_run(tmp_path, "first", files)
     config = json.loads((run/pipeline.CONFIG_NAME).read_text(encoding="utf-8"))
     validate(config)
-    assert config["data"] == {**config["data"], "sources": ["tracks"], "source_file": "tracks/tracks_003.mat"}
     value = pipeline.read_run(run)
-    assert value["bubble_source"] == "tracks_003.mat" and len(value["tracks"]) == 4
-    assert [s.key for s in pipeline.pending(run)][0] == "prepare" and pipeline.overall(run) == 0
+    assert len(value["tracks"]) == 4 and (value["sl_unit_um"], value["sl_frame_ms"]) == (9., 2.5)
+    assert [s.key for s in pipeline.pending(run)] == ["prepare", "reconstruct", "bubbles"] and pipeline.overall(run) == 0
     with pytest.raises(FileExistsError):
-        pipeline.create_run(tmp_path, "first", files, files[2])
+        pipeline.create_run(tmp_path, "first", files)
     with pytest.raises(ValueError, match="Run name"):
-        pipeline.create_run(tmp_path, "../escape", files, files[2])
+        pipeline.create_run(tmp_path, "../escape", files)
+    with pytest.raises(ValueError, match="positive"):
+        pipeline.create_run(tmp_path, "second", files, sl_unit_um=0)
 
 
 def test_prepare_links_files_once_and_detects_changes(files, tmp_path):
-    run = pipeline.create_run(tmp_path, "r", files, files[0])
+    run = pipeline.create_run(tmp_path, "r", files)
     events = []
     pipeline.prepare_tracks(run, events.append)
     assert [e["completed"] for e in events] == [1, 2, 3, 4]
@@ -80,43 +80,53 @@ def test_prepare_links_files_once_and_detects_changes(files, tmp_path):
         assert f.exists()  # sources untouched
 
 
-def test_progress_parsers_follow_the_real_log_events():
-    full = pipeline.ProgressParser("full_space", files=2)
-    values = [full.feed(json.dumps(e)).fraction for e in (
-        {"event": "memory"}, {"event": "scan", "file": "a"}, {"event": "scan", "file": "b"}, {"event": "grid"},
-        {"event": "accumulate", "completed": 1, "total": 2}, {"event": "accumulate", "completed": 2, "total": 2},
-        {"event": "segment"}, {"event": "skeletonize"}, {"event": "complete"})]
-    assert values == sorted(values) and values[-1] == 1 and values[4] == pytest.approx(.375)
-    tube = pipeline.ProgressParser("tubular")
-    assert tube.feed('{"event": "tube_field", "completed": 40, "total": 80}').fraction == pytest.approx(.5)
-    assert tube.feed("not json").fraction is None
-    assert tube.feed('{"event":"radius_statistics"}').fraction == pytest.approx(.5)  # never backwards
-    flow = pipeline.ProgressParser("flow")
-    progress = flow.feed("Prepared scientific frame 151/450")
-    assert progress.fraction == pytest.approx(151/450) and "151/450" in progress.message
-    assert pipeline.ProgressParser("preprocess").feed('{"output": "x"}').fraction is None
+def test_progress_parsers_follow_the_real_log_lines():
+    jerman = pipeline.ProgressParser("reconstruct", files=2)
+    lines = ["20 um grid, XYZ dimensions [535, 567, 696]", "Acquisition 1/2: 33012 tracks",
+             "Acquisition 2/2: 30000 tracks", "Reconstruction saved to D:/x"]
+    values = [jerman.feed(line).fraction for line in lines]
+    assert values == sorted(values) and values[1] == pytest.approx(.21) and values[-1] == 1
+    assert jerman.feed("not json").fraction is None
+    assert "no progress" in pipeline.ProgressParser("reconstruct").feed("Acquisition 1/1: 5 tracks").message
+    bubbles = pipeline.ProgressParser("bubbles")  # the rat-brain viewer's prepare_selection lines
+    values = [bubbles.feed(line).fraction for line in ("Checking 1/2: a.mat", "Checking 2/2: b.mat", "Reading 1/2: a.mat",
+              "Reading 2/2: b.mat", "Calculating density and the reference view from the selection…",
+              "Scoring track visibility…", "Measured bubbles saved: 166 positions in 50 tracks")]
+    assert values == sorted(values) and values[0] == 0 and values[-1] == 1
+    assert "2/2" in bubbles.feed("Reading 2/2: b.mat").message
+    prepare = pipeline.ProgressParser("prepare")
+    assert prepare.feed('{"event": "copy", "completed": 1, "total": 2}').fraction == pytest.approx(.5)
 
 
-def test_commands_and_retries(files, tmp_path):
-    run = pipeline.create_run(tmp_path, "r", files, files[0])
-    assert pipeline.command(run, "preprocess")[-4:] == ["--root", str(run), "--config", pipeline.CONFIG_NAME]
-    assert pipeline.command(run, "full_space")[1].endswith("rebuild_full_space.py")
-    assert "--resume-incomplete" not in pipeline.command(run, "continuous")
-    (run/"outputs/no_scale_no_cap").mkdir(parents=True)
-    assert "--resume-incomplete" in pipeline.command(run, "continuous")
-    (run/"outputs/full_space_20um").mkdir(parents=True)
-    moved = pipeline.set_aside_partial(run, "full_space")
-    assert len(moved) == 2 and all(p.parent == run/"failed" for p in moved)
-    assert not (run/"outputs/full_space_20um").exists() and not (run/"outputs/no_scale_no_cap").exists()
-    assert pipeline.set_aside_partial(run, "tubular") == []
+def test_commands_and_retries(files, tmp_path, monkeypatch):
+    python = tmp_path/"venv"/"python"
+    monkeypatch.setattr(pipeline, "jerman_python", lambda: python)
+    run = pipeline.create_run(tmp_path, "r", files, sl_unit_um=9, sl_frame_ms=2.5)
+    command = pipeline.command(run, "reconstruct")
+    assert command[:2] == [str(python), str(pipeline.jerman_dir()/"reconstruct.py")]
+    assert command[2:] == [str(run/"tracks"), "--out", str(run/pipeline.JERMAN), "--sl-unit-um", "9", "--sl-frame-ms", "2.5"]
+    bubbles = pipeline.command(run, "bubbles")
+    assert bubbles[0] == str(python) and bubbles[2].endswith("prepare_bubbles.py") and bubbles[3] == str(run)
+    assert pipeline.command(run, "prepare")[-2:] == ["prepare", str(run)]
+    (run/pipeline.MEASURED).mkdir(parents=True)
+    moved = pipeline.set_aside_partial(run, "bubbles")
+    assert len(moved) == 1 and moved[0].parent == run/"failed" and not (run/pipeline.MEASURED).exists()
+    assert pipeline.set_aside_partial(run, "reconstruct") == []
+
+
+def test_missing_wenyu_environment_is_explained(monkeypatch, tmp_path):
+    monkeypatch.setattr(pipeline, "jerman_dir", lambda: tmp_path)
+    with pytest.raises(FileNotFoundError, match="venv314"):
+        pipeline.jerman_python()
 
 
 def test_list_runs_reports_progress_and_errors(files, tmp_path):
-    run = pipeline.create_run(tmp_path, "r", files, files[0])
+    run = pipeline.create_run(tmp_path, "r", files)
     pipeline.prepare_tracks(run, lambda e: None)
-    pipeline.record(run, "full_space", status="failed", error="boom")
+    pipeline.record(run, "reconstruct", status="failed", error="boom")
+    pipeline.record(run, "full_space", status="failed", error="old stage")  # an older run's history is ignored
     (summary,) = pipeline.list_runs(tmp_path)
-    assert (summary.name, summary.next_stage, summary.last_error, summary.complete) == ("r", "full_space", "boom", False)
+    assert (summary.name, summary.next_stage, summary.last_error, summary.complete) == ("r", "reconstruct", "boom", False)
 
 
 def test_pipeline_imports_no_qt_or_vtk():
@@ -127,18 +137,15 @@ def test_pipeline_imports_no_qt_or_vtk():
 
 
 @pytest.mark.real_data
-@pytest.mark.skipif(os.environ.get("ULM_PIPELINE_TEST") != "1", reason="opt-in: runs the real stage scripts (~10 s)")
+@pytest.mark.skipif(os.environ.get("ULM_PIPELINE_TEST") != "1", reason="opt-in: runs Wenyu's environment (~1 min)")
 def test_real_stage_processes_on_synthetic_tracks(tmp_path):
     files = synthetic_tracks(tmp_path/"incoming")
-    run = pipeline.create_run(tmp_path, "e2e", files, files[1])
+    run = pipeline.create_run(tmp_path, "e2e", files)
     env = {**pipeline.environment(run), "PYTHONPATH": str(SRC)}
-    # continuous/tubular need PyVista and are covered by Rongxi's own tests.
-    for key in ("prepare", "full_space", "preprocess", "analyse", "flow"):
+    for key in ("prepare", "reconstruct", "bubbles"):
         parser = pipeline.ProgressParser(key, files=len(files))
         process = subprocess.run(pipeline.command(run, key), cwd=run, env=env, capture_output=True, text=True, encoding="utf-8")
         assert process.returncode == 0, process.stdout[-2000:]+process.stderr[-2000:]
         fractions = [p.fraction for p in map(parser.feed, process.stdout.splitlines()) if p.fraction is not None]
-        assert pipeline.BY_KEY[key].done(run)
-        if key in ("prepare", "full_space"):
-            assert fractions[-1] == 1
-    assert [s.key for s in pipeline.pending(run)] == ["continuous", "tubular"]
+        assert pipeline.BY_KEY[key].done(run) and fractions
+    assert pipeline.pending(run) == [] and (run/pipeline.VESSEL_MESH).is_file()

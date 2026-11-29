@@ -4,6 +4,8 @@
 
 **科学范围：动画由真实轨迹生成，但不是同步实测的 4D 生理血流回放。** 以下提供中文快速启动步骤；后文保留完整英文功能与开发说明。
 
+**三维微泡查看器（Windows x64，Python 3.14.10）** 英文界面可勾选一个或多个轨迹 MAT。五种渲染风格按所选数据生成亮度网格和参考框。Microbubble close-up、Vessel focus 和 Crisp 支持 GPU 加速。[下载 Windows 便携包](https://github.com/WenyuQu/Visualization-project/releases/tag/microbubble-viewer-2026.11.29-gpu-py314) · [当前源码和运行说明](rendering/rat_brain_viewer/README.md) · [早期大鼠脑专版](https://github.com/WenyuQu/Visualization-project/releases/tag/rat-brain-viewer-2026.11.28-py314)
+
 ## 中文快速启动
 
 项目需要 **Python 3.14.x**。Windows 11 AMD64 和 macOS 15.7.3 / Apple M4 / 16 GB / 原生 ARM64 Python 3.14.6 已有验证记录。M2 及其他硬件尚未单独实测，不能直接套用 M4 的帧率结果。
@@ -121,10 +123,10 @@ The [macOS guide](docs/macos_guide.md) includes a real-data example for an exist
 ## Quick start and demo
 
 **Start window (all steps in one app).** Install with the reconstruction extra too
-(`pip install -e ".[viewer,video,reconstruction,dev]"`), then run `ulm-app`. Pick 4–16 track
-files, choose which one feeds the bubble animation, and press **Reconstruct and render**. Progress
-bars show each stage. When it finishes, the viewer opens with the reconstructed vessels drawn
-around the bubbles. Runs are saved in `<workspace>/runs/` and can be reopened or continued from
+(`pip install -e ".[viewer,video,reconstruction,dev]"`) and set up Wenyu's `.venv314` once
+(see the [app guide](docs/app_guide.md)), then run `ulm-app`. Pick 1–168 track files and press
+**Reconstruct and render**. Progress bars show each stage. When it finishes, the viewer opens with
+Wenyu's reconstructed vessels around the measured bubbles, played with the rat-brain viewer's method. Runs are saved in `<workspace>/runs/` and can be reopened or continued from
 **Previous runs**. See the [app guide](docs/app_guide.md).
 
 The individual commands below do the same steps one at a time.
@@ -145,7 +147,7 @@ The first three commands prepare data offline. Viewer/export read verified exist
 
 | Command | Function | Modules |
 |---|---|---|
-| `ulm-app` | Start window: select tracks → reconstruct → bubbles → viewer, with progress | `app` + `reconstruction/` |
+| `ulm-app` | Start window: select tracks → reconstruct → bubbles → viewer, with progress | `app` + `reconstruction/jerman_vesselvio/` + `rendering/rat_brain_viewer/` |
 | `ulm-preprocess` | Load, normalize and flag original trajectories | `data` |
 | `ulm-analyse` | Guide paths, support layers, speed statistics | `analysis`, `flow` |
 | `ulm-flow` | Stream deterministic scientific snapshots | `flow` |

@@ -1,4 +1,4 @@
-"""Headless run plan behind the launcher: selected tracks → reconstruction → bubble scene.
+"""Headless run plan behind the launcher: selected tracks → reconstruction → measured bubbles.
 
 No Qt here. Every stage is a separate Python process whose stdout lines are turned into
 progress by ``Stage.parse``. A run lives in its own folder, which is also the workspace
@@ -6,12 +6,15 @@ the existing tools expect::
 
     <workspace>/runs/<name>/
         run.json                 selection and stage history
-        ulmvis_config.json       stable preset pointed at the selected bubble source
+        ulmvis_config.json       stable preset (the viewer's export folder)
         tracks/*.mat             links (or copies) of the selected files
-        outputs/full_space_20um/            Rongxi's stage 1
-        outputs/no_scale_no_cap/assets/     stages 2-3 (tubular_vessels.vtp)
-        outputs/ulmvis/{tracks,analysis,scene}/  preprocess / analyse / flow
+        outputs/jerman/          Wenyu's Jerman reconstruction (vessel_surface.vtp, run.json, ...)
+        outputs/measured/        the rat-brain viewer's playback cache for this selection (bubbles.json names it)
         failed/                  partial outputs moved aside before a retry (never deleted)
+
+Wenyu's reconstruction and the bubble reader run in his own Python 3.14 environment
+(``reconstruction/jerman_vesselvio/.venv314``, set up as his README says): his code needs
+numba, igraph, h5py and PyQt5, which the app's environment does not have.
 """
 from __future__ import annotations
 from dataclasses import dataclass, field
@@ -25,12 +28,16 @@ import sys
 from typing import Callable
 
 RUN_SCHEMA = "ulmvis-run-1.0"
-MIN_FILES, MAX_FILES = 4, 16  # Rongxi's default segmentation needs >= 4 seed files
-MAX_BUBBLE_SOURCE_BYTES = 268435456  # data.max_mat_bytes in the stable preset
+MIN_FILES, MAX_FILES = 1, 168  # Wenyu's method has no minimum; the rat-brain set has 168 files
+NO_LIMIT = 2**62
 CONFIG_NAME = "ulmvis_config.json"
-VESSEL_MESH = "outputs/no_scale_no_cap/assets/tubular_vessels.vtp"
-CENTRELINES = "outputs/no_scale_no_cap/assets/regularized_centerlines.npz"  # the tubes' centrelines and radii
-SCENE = "outputs/ulmvis/scene"
+JERMAN = "outputs/jerman"  # Wenyu's output folder (his reconstruct.py --out; must be new)
+VESSEL_MESH = JERMAN+"/vessel_surface.vtp"
+MEASURED = "outputs/measured"  # bubbles.json + selections/<key>/ (the rat-brain viewer's playback cache)
+# SL_link files store native positions and frame numbers; Wenyu's --sl-unit-um / --sl-frame-ms.
+SL_DEFAULTS = {"sl_unit_um": 9., "sl_frame_ms": 2.5}  # rat_brain_250225 (9 µm was conditional for it)
+# Kept for the code that is no longer a stage (Rongxi's tubes, Jerry's fit):
+CENTRELINES = "outputs/no_scale_no_cap/assets/regularized_centerlines.npz"
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 
 
@@ -41,9 +48,25 @@ def now() -> str:
 def checkout_root() -> Path:
     """Repository root of an editable install (where ``reconstruction/`` lives)."""
     for parent in Path(__file__).resolve().parents:
-        if (parent/"pyproject.toml").is_file() and (parent/"reconstruction"/"run_reconstruction.py").is_file():
+        if (parent/"pyproject.toml").is_file() and (parent/"reconstruction"/"jerman_vesselvio"/"reconstruct.py").is_file():
             return parent
-    raise FileNotFoundError("Reconstruction scripts not found: install the project from a checkout (pip install -e .)")
+    raise FileNotFoundError("Wenyu's reconstruction not found: install the project from a checkout (pip install -e .)")
+
+
+def jerman_dir() -> Path:
+    return checkout_root()/"reconstruction"/"jerman_vesselvio"
+
+
+def jerman_python() -> Path:
+    """Python of Wenyu's own environment, created once as in his README."""
+    folder = jerman_dir()
+    python = folder/".venv314"/("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    if not python.is_file():
+        raise FileNotFoundError(
+            f"Wenyu's Python 3.14 environment is missing ({python}). Set it up once, in PowerShell:\n"
+            f"cd \"{folder}\"\npy -3.14 -m venv .venv314\n"
+            ".\\.venv314\\Scripts\\python.exe -m pip install -r requirements.txt")
+    return python
 
 
 # --- progress parsing ----------------------------------------------------------------
@@ -86,7 +109,14 @@ TUBULAR = {"estimate_support_radii": (.05, "Estimating radii"), "radius_statisti
            "complete": (1., "Tube model complete")}
 _FLOW_FRAME = re.compile(r"Prepared scientific frame (\d+)/(\d+)")
 _FIT_FILE = re.compile(r"Fitted flow (\d+)/(\d+): (\S+)")
-FITTED_FLOW = "outputs/fittedflow"  # Jerry's fit for this run: geometry.npz + fit_input.npz
+FITTED_FLOW = "outputs/fittedflow"  # Jerry's fit (no longer a stage; code kept)
+# Wenyu's reconstruct.py prints these lines (nothing during the Jerman filter and the graph).
+_JERMAN_GRID = re.compile(r"20 um grid")
+_JERMAN_FILE = re.compile(r"Acquisition (\d+)/(\d+): (\d+) tracks")
+_JERMAN_DONE = re.compile(r"Reconstruction saved to")
+# The rat-brain viewer's selection.prepare_selection reports these lines.
+_CHECK_FILE = re.compile(r"Checking (\d+)/(\d+): (.+)")
+_READ_FILE = re.compile(r"Reading (\d+)/(\d+): (.+)")
 
 
 class ProgressParser:
@@ -109,6 +139,31 @@ class ProgressParser:
         stage, event = self.stage, _json(line)
         if stage == "prepare" and event and event["event"] == "copy":
             return Progress(_ratio(event, 0, 1), f"Linking track files {event['completed']}/{event['total']}")
+        if stage == "reconstruct":
+            if _JERMAN_GRID.search(line):
+                return Progress(.02, "Voting tracks into the 20 µm grid")
+            match = _JERMAN_FILE.search(line)
+            if match:
+                done, total, tracks = map(int, match.groups())
+                message = (f"Voted file {done}/{total} ({tracks:,} tracks)" if done < total else
+                           "Jerman vesselness, segmentation and VesselVio graph (no progress reported)")
+                return Progress(.02+.38*done/total, message)
+            if _JERMAN_DONE.search(line):
+                return Progress(1., "Reconstruction saved")
+            return Progress()
+        if stage == "bubbles":
+            for pattern, low, high, verb in ((_CHECK_FILE, 0., .15, "Checking"), (_READ_FILE, .15, .7, "Reading")):
+                match = pattern.search(line)
+                if match:
+                    done, total = int(match.group(1)), int(match.group(2))
+                    return Progress(low+(high-low)*(done-1)/total, f"{verb} file {done}/{total}: {match.group(3)}")
+            if line.startswith("Calculating density"):
+                return Progress(.75, "Density, reference view and playback cache")
+            if line.startswith("Scoring track visibility"):
+                return Progress(.9, "Scoring track visibility")
+            if line.startswith("Measured bubbles saved"):
+                return Progress(1., "Measured bubbles saved")
+            return Progress()
         if stage in ("full_space", "continuous", "tubular") and event:
             name = event["event"]
             if stage == "full_space" and name == "scan":
@@ -151,19 +206,11 @@ class Stage:
 
 STAGES = (
     Stage("prepare", "Prepare selected track files", 2, "tracks/.complete"),
-    Stage("full_space", "Reconstruction 1/3 · density segmentation", 40, "outputs/full_space_20um/assets/reconstruction_report.json"),
-    Stage("continuous", "Reconstruction 2/3 · connected network", 15, "outputs/no_scale_no_cap/assets/reconstruction_report.json"),
-    Stage("tubular", "Reconstruction 3/3 · tube model", 20, "outputs/no_scale_no_cap/assets/tubular_report.json"),
-    Stage("fit", "Fitted flow · Jerry's speed fit", 12, FITTED_FLOW+"/fit_report.json"),
-    Stage("preprocess", "Playback 1/3 · load tracks (observed bubbles)", 5, "outputs/ulmvis/tracks/manifest.json"),
-    Stage("analyse", "Playback 2/3 · timeline", 10, "outputs/ulmvis/analysis/manifest.json"),
-    Stage("flow", "Playback 3/3 · timeline frames", 8, "outputs/ulmvis/scene/manifest.json"),
+    Stage("reconstruct", "Reconstruction · Wenyu's Jerman method", 70, JERMAN+"/run.json"),
+    Stage("bubbles", "Measured bubbles · rat-brain viewer's preparation", 28, MEASURED+"/bubbles.json"),
 )
 BY_KEY = {stage.key: stage for stage in STAGES}
-_OUTPUTS = {"full_space": ("outputs/full_space_20um", "outputs/no_scale_no_cap", FITTED_FLOW),
-            "continuous": (FITTED_FLOW,), "tubular": (FITTED_FLOW,), "fit": (FITTED_FLOW,),
-            "preprocess": ("outputs/ulmvis/tracks", "outputs/ulmvis/analysis", "outputs/ulmvis/scene"),
-            "analyse": ("outputs/ulmvis/analysis", "outputs/ulmvis/scene"), "flow": ("outputs/ulmvis/scene",)}
+_OUTPUTS = {"reconstruct": (JERMAN,), "bubbles": (MEASURED,)}
 
 
 def overall(run: Path, current: str | None = None, fraction: float | None = None) -> float:
@@ -180,16 +227,34 @@ def pending(run: Path) -> list[Stage]:
 
 def command(run: Path, stage: str) -> list[str]:
     """Command line of one stage. Moves partial output of a failed earlier attempt aside."""
-    python = sys.executable
-    if stage in ("prepare", "fit"):
-        return [python, "-m", "ulmvis.app.pipeline", stage, str(run)]
-    if stage in ("full_space", "continuous", "tubular"):
-        script = checkout_root()/"reconstruction"/f"rebuild_{stage}.py"
-        result = [python, str(script), "--root", str(run)]
-        if stage == "continuous" and (run/"outputs/no_scale_no_cap").exists():
-            result.append("--resume-incomplete")
+    run = Path(run)
+    if stage == "prepare":
+        return [sys.executable, "-m", "ulmvis.app.pipeline", stage, str(run)]
+    scale = sl_scale(run)
+    if stage == "reconstruct":
+        # Wenyu's command from his README, on this run's track folder.
+        result = [str(jerman_python()), str(jerman_dir()/"reconstruct.py"), str(run/"tracks"), "--out", str(run/JERMAN)]
+        if scale:
+            result += ["--sl-unit-um", f"{scale['sl_unit_um']:g}", "--sl-frame-ms", f"{scale['sl_frame_ms']:g}"]
         return result
-    return [python, "-m", "ulmvis", stage, "--root", str(run), "--config", CONFIG_NAME]
+    if stage == "bubbles":
+        script = Path(__file__).resolve().parents[1]/"measured"/"prepare_bubbles.py"
+        return [str(jerman_python()), "-I", str(script), str(run), "--repo", str(checkout_root())]
+    raise ValueError(f"Unknown stage {stage!r}")
+
+
+def bubble_cache(run: Path) -> Path:
+    """The rat-brain viewer's playback cache written by the *Measured bubbles* stage."""
+    report = json.loads((Path(run)/MEASURED/"bubbles.json").read_text(encoding="utf-8"))
+    return Path(run)/MEASURED/report["cache"]
+
+
+def sl_scale(run: Path) -> dict | None:
+    """The SL_link unit and frame interval chosen in the start window (None for older runs)."""
+    value = read_run(run)
+    if value.get("sl_unit_um") is None or value.get("sl_frame_ms") is None:
+        return None
+    return {"sl_unit_um": float(value["sl_unit_um"]), "sl_frame_ms": float(value["sl_frame_ms"])}
 
 
 def set_aside_partial(run: Path, stage: str) -> list[Path]:
@@ -224,46 +289,44 @@ class TrackChoice:
         self.name = self.path.stem.lower()+".mat"
 
 
-def check_selection(files: list[Path], bubble_source: Path) -> list[TrackChoice]:
+def check_selection(files: list[Path]) -> list[TrackChoice]:
     choices = [TrackChoice(p) for p in files]
     if not MIN_FILES <= len(choices) <= MAX_FILES:
-        raise ValueError(f"Select {MIN_FILES}-{MAX_FILES} track files (reconstruction seeds need at least {MIN_FILES})")
+        raise ValueError(f"Select {MIN_FILES}-{MAX_FILES} track files")
     for c in choices:
         if c.path.suffix.lower() != ".mat" or not c.path.is_file():
             raise ValueError(f"Not a .mat file: {c.path}")
     names = [c.name for c in choices]
     if len(set(names)) != len(names):
         raise ValueError("Two selected files have the same name; rename one")
-    if Path(bubble_source).resolve() not in [c.path for c in choices]:
-        raise ValueError("The bubble animation file must be one of the selected files")
-    if Path(bubble_source).stat().st_size > MAX_BUBBLE_SOURCE_BYTES:
-        raise ValueError("The bubble animation file is larger than 256 MiB; choose a smaller one")
     return choices
 
 
-def create_run(workspace: Path, name: str, files: list[Path], bubble_source: Path) -> Path:
+def create_run(workspace: Path, name: str, files: list[Path], *, sl_unit_um: float = SL_DEFAULTS["sl_unit_um"],
+               sl_frame_ms: float = SL_DEFAULTS["sl_frame_ms"]) -> Path:
     """Create the run folder and its config; the file links themselves are the 'prepare' stage."""
     from .config import preset, validate
     if not _NAME.match(name):
         raise ValueError("Run name: letters, digits, '-', '_' or '.', up to 64 characters")
-    choices = check_selection(files, bubble_source)
+    for label, value in (("SL_link unit", sl_unit_um), ("SL_link frame interval", sl_frame_ms)):
+        if not (isinstance(value, (int, float)) and 0 < value < float("inf")):
+            raise ValueError(f"{label} must be a positive number")
+    choices = check_selection(files)
     run = Path(workspace)/"runs"/name
     if run.exists():
         raise FileExistsError(f"A run called {name!r} already exists")
     config = preset("stable")
     config["name"] = f"run {name}"
     config["data"]["sources"] = ["tracks"]
-    config["data"]["source_file"] = "tracks/"+TrackChoice(bubble_source).name
-    # The viewer shows Jerry's fitted flow and the recorded detections; the ULMvis track animation
-    # only drives its clock and timeline, so keep it small.
-    config["flow"]["particle_budget"] = 1000
-    config["flow"]["static_point_budget"] = 1000
+    config["data"]["source_file"] = "tracks/"+choices[0].name
+    for key in ("max_mat_bytes", "max_tracks", "max_input_points"):  # no size limit
+        config["data"][key] = NO_LIMIT
     validate(config)
     run.mkdir(parents=True)
     (run/CONFIG_NAME).write_text(json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8")
     write_run(run, {"schema": RUN_SCHEMA, "name": name, "created": now(),
                     "tracks": [{"name": c.name, "source": str(c.path), "bytes": c.path.stat().st_size} for c in choices],
-                    "bubble_source": TrackChoice(bubble_source).name, "stages": {}})
+                    "sl_unit_um": float(sl_unit_um), "sl_frame_ms": float(sl_frame_ms), "stages": {}})
     return run
 
 
@@ -292,7 +355,6 @@ class RunSummary:
     name: str
     created: str
     files: int
-    bubble_source: str
     complete: bool
     next_stage: str | None
     last_error: str | None
@@ -306,8 +368,8 @@ def list_runs(workspace: Path) -> list[RunSummary]:
         except (OSError, ValueError):
             continue
         todo = pending(run.parent)
-        errors = [s.get("error") for s in value["stages"].values() if s.get("status") == "failed"]
-        result.append(RunSummary(run.parent, value["name"], value["created"], len(value["tracks"]), value["bubble_source"],
+        errors = [s.get("error") for k, s in value["stages"].items() if k in BY_KEY and s.get("status") == "failed"]
+        result.append(RunSummary(run.parent, value["name"], value["created"], len(value["tracks"]),
                                  not todo, todo[0].key if todo else None, errors[-1] if errors else None))
     return sorted(result, key=lambda r: r.created, reverse=True)
 
@@ -341,7 +403,7 @@ def prepare_tracks(run: Path, report: Callable[[dict], None] = lambda e: print(j
 
 
 def fit_flow(run: Path) -> None:
-    """Jerry's R1 fit on this run's tracks and Rongxi's centrelines (ulmvis.fittedflow.fit)."""
+    """Jerry's R1 fit on this run's tracks and Rongxi's centrelines (no longer a stage; kept)."""
     from ulmvis.fittedflow.fit import fit_run
     run = Path(run)
     tracks = sorted((run/"tracks").glob("*.mat"))
