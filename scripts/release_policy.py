@@ -8,9 +8,6 @@ JERMAN_FILES = {
     ".gitattributes", "README.md", "SOURCES.md", "SHA256SUMS.txt", "requirements.txt",
     "reconstruct.py", "examples/make_demo.py", "third_party/VesselVio/LICENSE",
 }
-RAT_BRAIN_DIR = Path("rendering/rat_brain_viewer")
-RAT_BRAIN_ENTRIES = {".gitignore", "README.md", "START_VIEWER.cmd"}
-RAT_BRAIN_SOURCE_SUFFIXES = {".py", ".cpp", ".h", ".hlsl"}
 DOCS={"architecture.md","developer_guide.md","dataset_guide.md","rendering_guide.md","scientific_scope.md",
       "licensing.md","codebase_inventory.md","codebase_inventory.json","legacy_experiments.md","regression_results.md",
       "github_handoff.md","github_file_audit.md","assets/ATTRIBUTION.md","assets/stable_global.png","assets/stable_closeup.png"}
@@ -19,6 +16,11 @@ DOCS.update({"macos_guide.md", "macos_validation.md"})
 DOCS.update({"fittedflow_guide.md", "app_guide.md"})
 SCRIPTS={"audit_release.py","check_package.py","release_policy.py","validate_modular_gui.py","validate_modular_regression.py"}
 DENIED_SUFFIXES={".pyc",".pyo",".npz",".npy",".mat",".zip",".mp4",".h5",".hdf5",".vtu",".vtp",".log",".crdownload",".pem",".key",".pfx"}
+
+
+RAT_BRAIN_DIR = Path("rendering/rat_brain_viewer")
+RAT_BRAIN_ENTRIES = {".gitignore", "README.md", "START_VIEWER.cmd", "README.txt", "build_windows.py", "requirements-win-py314.txt"}
+RAT_BRAIN_SOURCE_SUFFIXES = {".py", ".cpp", ".h", ".hlsl"}
 
 
 def candidate(relative:str)->bool:
