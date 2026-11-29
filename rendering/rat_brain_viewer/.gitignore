@@ -13,6 +13,11 @@
 !/app/*.h
 !/app/*.hlsl
 !/app/dataset_spec.json
+!/app/raw_reader.dll
+!/app/particle_d3d11.dll
+!/app/soft_d3d11.dll
+!/app/bead_d3d11.dll
+!/app/layer_d3d11.dll
 !/tests/
 /tests/*
 !/tests/test_selection.py

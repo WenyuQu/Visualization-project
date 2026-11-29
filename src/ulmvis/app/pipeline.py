@@ -28,7 +28,7 @@ import sys
 from typing import Callable
 
 RUN_SCHEMA = "ulmvis-run-1.0"
-MIN_FILES, MAX_FILES = 1, 168  # Wenyu's method has no minimum; the rat-brain set has 168 files
+MIN_FILES = 1  # no upper limit on the number of files
 NO_LIMIT = 2**62
 CONFIG_NAME = "ulmvis_config.json"
 JERMAN = "outputs/jerman"  # Wenyu's output folder (his reconstruct.py --out; must be new)
@@ -300,8 +300,8 @@ class TrackChoice:
 
 def check_selection(files: list[Path]) -> list[TrackChoice]:
     choices = [TrackChoice(p) for p in files]
-    if not MIN_FILES <= len(choices) <= MAX_FILES:
-        raise ValueError(f"Select {MIN_FILES}-{MAX_FILES} track files")
+    if len(choices) < MIN_FILES:
+        raise ValueError("Select at least one track file")
     for c in choices:
         if c.path.suffix.lower() != ".mat" or not c.path.is_file():
             raise ValueError(f"Not a .mat file: {c.path}")

@@ -26,7 +26,7 @@ read with h5py.
 ## Using it
 
 1. **Track data.** *Add files…* or *Add folder…* adds `.mat` files (`tracks` MAT files or
-   `SL_link` files). Tick 1–168 of them. The source files are never changed.
+   `SL_link` files). Tick any number of them. The source files are never changed.
 2. **SL_link spacing and frame interval.** Wenyu's reconstruction always uses them for `SL_link`
    files (`--sl-unit-um`, `--sl-frame-ms`). The bubbles follow the rat-brain viewer's rule: a file's
    own calibration wins (a verified `rat_brain_250225` file has its preset: 9 µm, conditional, and

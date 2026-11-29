@@ -14,7 +14,7 @@ DOCS={"architecture.md","developer_guide.md","dataset_guide.md","rendering_guide
 # 中文说明：仅加入可共享的 macOS 文档；机器路径、日志及媒体仍由原排除规则保留在本地。
 DOCS.update({"macos_guide.md", "macos_validation.md"})
 DOCS.update({"fittedflow_guide.md", "app_guide.md"})
-SCRIPTS={"audit_release.py","check_package.py","release_policy.py","validate_modular_gui.py","validate_modular_regression.py"}
+SCRIPTS={"audit_release.py","check_package.py","release_policy.py","validate_modular_gui.py","validate_modular_regression.py","build_portable.py"}
 DENIED_SUFFIXES={".pyc",".pyo",".npz",".npy",".mat",".zip",".mp4",".h5",".hdf5",".vtu",".vtp",".log",".crdownload",".pem",".key",".pfx"}
 
 
@@ -22,6 +22,7 @@ RAT_BRAIN_DIR = Path("rendering/rat_brain_viewer")
 RAT_BRAIN_ENTRIES = {".gitignore", "README.md", "START_VIEWER.cmd", "START_CLOSEUP.cmd", "README.txt", "build_windows.py", "requirements-win-py314.txt"}
 RAT_BRAIN_TESTS = {"test_selection.py", "test_bead_gpu.py", "test_layer_gpu.py"}
 RAT_BRAIN_SOURCE_SUFFIXES = {".py", ".cpp", ".h", ".hlsl"}
+RAT_BRAIN_NATIVE = {"raw_reader.dll", "particle_d3d11.dll", "soft_d3d11.dll", "bead_d3d11.dll", "layer_d3d11.dll"}
 
 
 def candidate(relative:str)->bool:
@@ -37,7 +38,7 @@ def candidate(relative:str)->bool:
     if p.parent == RAT_BRAIN_DIR / "tests":
         return p.name in RAT_BRAIN_TESTS
     if p.parent == RAT_BRAIN_DIR / "app":
-        return p.name == "dataset_spec.json" or p.suffix in RAT_BRAIN_SOURCE_SUFFIXES
+        return p.name == "dataset_spec.json" or p.suffix in RAT_BRAIN_SOURCE_SUFFIXES or p.name in RAT_BRAIN_NATIVE
     if relative in ROOT_FILES:return True
     if relative.startswith(TREES):return True
     if relative.startswith("docs/") and relative[5:] in DOCS:return True

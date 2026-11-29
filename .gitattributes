@@ -8,3 +8,5 @@ rendering/rat_brain_viewer/app/launch.py text eol=crlf
 rendering/rat_brain_viewer/app/packing.py text eol=crlf
 rendering/rat_brain_viewer/app/prepare_local.py text eol=crlf
 rendering/rat_brain_viewer/START_VIEWER.cmd text eol=crlf
+# Its compiled GPU renderers (from its release): never change their bytes.
+rendering/rat_brain_viewer/app/*.dll binary

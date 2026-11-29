@@ -221,7 +221,7 @@ class LauncherWindow(QMainWindow):
         self.overall.setRange(0, 1000)
         self.overall.setFormat("0%")
         b.addWidget(self.overall)
-        self.activity = QLabel(f"Choose {pipeline.MIN_FILES}–{pipeline.MAX_FILES} track files, then press Reconstruct and render.")
+        self.activity = QLabel("Choose track files, then press Reconstruct and render or Render only.")
         self.activity.setObjectName("muted")
         b.addWidget(self.activity)
         line = QFrame()
@@ -303,8 +303,7 @@ class LauncherWindow(QMainWindow):
             item = QListWidgetItem(f"{path.name}    {_size(path.stat().st_size)}    {path.parent}")
             item.setData(Qt.ItemDataRole.UserRole, str(path))
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            checked = sum(self._checked_count()) < pipeline.MAX_FILES
-            item.setCheckState(Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked)
+            item.setCheckState(Qt.CheckState.Checked)
             self.file_list.addItem(item)
         self.file_list.blockSignals(False)
         self._selection_changed()
@@ -324,9 +323,9 @@ class LauncherWindow(QMainWindow):
     def _selection_changed(self, *_):
         files = self.selected_files()
         n = len(files)
-        ok = pipeline.MIN_FILES <= n <= pipeline.MAX_FILES
+        ok = n >= pipeline.MIN_FILES
         self.selection_label.setText(f"{n} file(s) checked · {_size(sum(p.stat().st_size for p in files))} · "
-                                     + ("ready" if ok else f"need {pipeline.MIN_FILES}–{pipeline.MAX_FILES}"))
+                                     + ("ready" if ok else "tick at least one"))
         self.selection_label.setStyleSheet("color:#5fc58a;" if ok else "color:#d0a24c;")
         self.start_button.setEnabled(ok and self.workspace is not None and self.process is None)
         self.render_button.setEnabled(self.start_button.isEnabled())
@@ -548,7 +547,7 @@ class LauncherWindow(QMainWindow):
     def _busy(self, busy: bool):
         self.cancel_button.setEnabled(busy)
         self.start_button.setEnabled(not busy and self.workspace is not None
-                                     and pipeline.MIN_FILES <= len(self.selected_files()) <= pipeline.MAX_FILES)
+                                     and len(self.selected_files()) >= pipeline.MIN_FILES)
         if hasattr(self, "render_button"):
             self.render_button.setEnabled(self.start_button.isEnabled())
         if hasattr(self, "open_button"):

@@ -31,6 +31,7 @@
 !/scripts/release_policy.py
 !/scripts/validate_modular_gui.py
 !/scripts/validate_modular_regression.py
+!/scripts/build_portable.py
 !/docs/
 /docs/*
 !/docs/architecture.md

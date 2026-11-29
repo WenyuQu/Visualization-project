@@ -38,8 +38,14 @@ def files(tmp_path):
 
 
 def test_selection_rules(files, tmp_path):
-    with pytest.raises(ValueError, match="Select 1-168"):
+    with pytest.raises(ValueError, match="at least one"):
         pipeline.check_selection([])
+    many = []
+    for i in range(200):  # no upper limit
+        many.append(tmp_path/"many"/f"tracks_{i:03d}.mat")
+        many[-1].parent.mkdir(exist_ok=True)
+        many[-1].write_bytes(b"")
+    assert len(pipeline.check_selection(many)) == 200
     twin = tmp_path/"twin"/files[0].name.upper()
     twin.parent.mkdir()
     twin.write_bytes(files[0].read_bytes())
