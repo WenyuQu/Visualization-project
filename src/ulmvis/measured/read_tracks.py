@@ -1,5 +1,9 @@
 """Start-window stage *Measured bubbles*: read the run's track files for the rat-brain viewer's method.
 
+No longer used by the app (kept on request): superseded by the rat-brain viewer's own selection support
+(``prepare_bubbles.py``, ``rat_playback.py``). Written for its earlier version; its packing
+functions have since changed, so this reader no longer runs against the current rat-brain viewer.
+
 Runs in Wenyu's Python 3.14 environment (``reconstruction/jerman_vesselvio/.venv314``), which has
 h5py, scipy and numba; it does not import ``ulmvis``. Writes ``outputs/measured/measured.npz`` and,
 last, ``measured.json`` (the stage's completion marker).
@@ -191,6 +195,64 @@ def pack(xyz, frames, pieces, first_uid, point_dtype):
     return rows, order, frame_offsets
 
 
+def rat_cache(spec, blocks, names, cache: Path) -> dict:
+    """The rat-brain viewer's playback cache for this run's files: ``prepare_local.assemble`` step by step,
+    with its functions unchanged, minus its check against the checksums of all 168 files (a run can use
+    fewer). Used by its renderer for the Style menu."""
+    import hashlib
+    from scipy.ndimage import gaussian_filter, map_coordinates
+    from packing import POINT, store_block, tile_points, track_hues
+    grid = spec["grid"]
+    shape, edge, spacing = tuple(grid["shape_xyz"]), np.array(grid["voxel_edge_origin_mm"]), grid["spacing_mm"]
+    density = np.zeros(shape, np.uint32)
+    nframes = spec["frames"]
+    counts = np.zeros(nframes, np.int64)
+    for xyz, offsets, f in blocks:
+        lengths = np.diff(offsets)
+        counted = np.repeat(lengths >= spec["density_min_frames"], lengths)
+        ijk = np.floor((xyz[counted].astype("f8")-edge)/spacing).astype(np.int64)
+        np.add.at(density.reshape(-1), np.ravel_multi_index(ijk.T, shape), 1)
+        counts += np.bincount(f-1, minlength=nframes)
+    field = gaussian_filter(density.astype(np.float32), .86, mode="constant")
+    del density
+    frames = np.r_[0, np.cumsum(counts)]
+    out = np.empty(int(frames[-1]), dtype=POINT)
+    cursors = frames[:-1].copy()
+    log_limit = np.float32(np.log1p(40.0))
+    for number, (xyz, offsets, f) in enumerate(blocks, 1):
+        if len(offsets)-1 >= 100000:
+            raise ValueError("The rat-brain viewer numbers tracks as file*100000+track: at most 99,999 tracks per file.")
+        hue, _, _ = track_hues(xyz, offsets, np.diff(offsets), spec["reference"])
+        support = map_coordinates(field, ((xyz-edge)/spacing-.5).T, order=1, mode="nearest")
+        level = np.minimum(np.float32(1), np.log1p(support)/log_limit)
+        support = np.rint(np.float32(255)*level).astype("u1")
+        store_block(out, cursors, xyz, offsets, f, hue, support, number)
+    np.testing.assert_array_equal(cursors, frames[1:])
+    del field
+    pending = cache/"points.building.npy"
+    dest, tiles, bounds, origin, dims, links = tile_points(out, frames, pending)
+    dest.flush()
+    del dest, out
+
+    def digest(path):
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+    sha = digest(pending)
+    points = dict(file=f"measured_{sha[:12]}.npy", sha256=sha, bytes=pending.stat().st_size)
+    pending.replace(cache/points["file"])
+    pending = cache/"index.building.npz"
+    np.savez_compressed(pending, frames=frames, tiles=tiles)
+    index = dict(file="index.npz", sha256=digest(pending), bytes=pending.stat().st_size)
+    pending.replace(cache/index["file"])
+    meta = dict(format=1, points=points, index=index, blocks=len(blocks), heads=int(frames[-1]),
+                tracks=sum(len(o)-1 for _, o, _ in blocks), edges=links,
+                counts_per_block=[len(x) for x, _, _ in blocks], acquisition_files=names, source_frames=nframes,
+                source_hz=spec["hz"], world_bounds=bounds.tolist(), origin=origin.tolist(), tile_shape=dims.tolist(),
+                tile_size=1.0, scale=spec["scale"], time=spec["time"], reference=spec["reference"])
+    (cache/"scene.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+    return meta
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("run", type=Path)
@@ -220,6 +282,7 @@ def main(argv=None) -> int:
     speed_all, hue_all, file_all, cell_all, length_all = [], [], [], [], []
     names, per_file, intervals, readers, splits = [], [], [], [], 0
     rat = all((Path(t["source"]).name.lower(), t["bytes"]) in known for t in files) and unit_um == 9.
+    rat_blocks = []
     base = uid = 0
     for number, track in enumerate(files, 1):
         mat = run/"tracks"/track["name"]
@@ -231,6 +294,8 @@ def main(argv=None) -> int:
             reader = "Wenyu's tracks reader"
             dt, sl = dt or frame_ms, False
         pieces, cells = split_gaps(offset, frames)
+        if rat and sl:
+            rat_blocks.append((xyz, pieces, frames))
         splits += len(pieces)-1-int(np.count_nonzero(np.diff(offset)))
         rows, order, frame_offsets = pack(xyz, frames, pieces, uid, POINT)
         speeds = np.full(uid+len(pieces)-1, np.nan, np.float32)
@@ -249,7 +314,8 @@ def main(argv=None) -> int:
         cell_all.append(cells.astype(np.int32))
         length_all.append(np.diff(pieces).astype(np.int32))
         names.append(Path(track["source"]).name)
-        per_file.append(int(frames.max()) if len(frames) else 0)
+        # The rat-brain set: every file is 400 frames at 400 Hz (its timeline), even if the last are empty.
+        per_file.append(int(spec["frames"]) if rat and sl else int(frames.max()) if len(frames) else 0)
         intervals.append(float(dt))
         readers.append(reader)
         base += len(rows)
@@ -269,11 +335,22 @@ def main(argv=None) -> int:
                  names=np.array(names), frames_per_file=np.array(per_file, np.int32),
                  frame_ms=np.array(intervals, float))
     temp.replace(out/"measured.npz")
+    styles, styles_note = None, ("The rat-brain viewer's styles are drawn by its renderer, which is written for "
+                                 "rat_brain_250225 (400 frames per file, its reference box).")
+    if rat and len(rat_blocks) == len(files) and splits == 0:
+        print("Writing the rat-brain viewer's playback cache for its styles…", flush=True)
+        cache = out/"rat_cache"
+        cache.mkdir(exist_ok=True)
+        rat_cache(spec, rat_blocks, names, cache)
+        from renderer import Dataset  # its own loader, and its track-visibility table (written next to the cache)
+        from visibility import evidence
+        evidence(Dataset(cache))
+        styles, styles_note = "rat_cache", "rat_brain_250225"
     report = {"method": "rat-brain viewer (feature/rat-brain-interpolated-viewer): measured centroids, "
                         "file order, linear steps between consecutive frames, median 3D step speed",
               "created": now(), "files": names, "readers": readers, "frame_ms": intervals,
               "sl_unit_um": unit_um, "detections": int(base), "tracks": int(uid), "split_at_missing_frames": int(splits),
-              "direction": bool(rat),
+              "direction": bool(rat), "styles": styles, "styles_note": styles_note,
               "direction_note": ("rat_brain_250225 reference axis from dataset_spec.json" if rat else
                                  "the reference axis exists only for rat_brain_250225 at 9 µm (dataset_spec.json)")}
     (out/"measured.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

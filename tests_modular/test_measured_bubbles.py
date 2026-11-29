@@ -1,7 +1,8 @@
-"""Measured bubbles in the run viewer: the rat-brain viewer's method (rendering/rat_brain_viewer).
+"""Measured bubbles in the run viewer: the rat-brain viewer's code (rendering/rat_brain_viewer).
 
-The playback tests need only numpy. The reader tests run the rat-brain viewer's own ``packing`` and
-``speed_colour`` code, which needs numba (installed in Wenyu's .venv314), and compare against it.
+The first tests cover the earlier numpy playback (kept, no longer used by the app). The stage test runs
+its prepare_selection, playback and renderer for real, so it needs numba, OpenCV and h5py on Windows
+(Wenyu's .venv314 with pytest installed).
 """
 import importlib.util
 import json
@@ -16,8 +17,6 @@ from ulmvis.measured.playback import MeasuredBubbles, speed_rgb, substeps
 
 ROOT = Path(__file__).resolve().parents[1]
 VIEWER = ROOT/"rendering/rat_brain_viewer/app"
-needs_numba = pytest.mark.skipif(importlib.util.find_spec("numba") is None,
-                                 reason="the rat-brain viewer's code needs numba (Wenyu's .venv314 has it)")
 
 
 def write_measured(folder: Path):
@@ -59,71 +58,57 @@ def test_colours_and_sub_steps(tmp_path):
     assert [substeps(400, r) for r in (.025, .05, .10, .25, 1.)] == [6, 3, 2, 1, 1]
 
 
-@needs_numba
-def test_reader_matches_the_rat_brain_viewer(tmp_path, monkeypatch):
-    sys.path.insert(0, str(VIEWER))
-    from motion import sample_heads
-    from packing import POINT, store_block, track_hues
-    import ulmvis.measured.read_tracks as reader
-    spec = json.loads((VIEWER/"dataset_spec.json").read_text(encoding="utf-8-sig"))
-    rng = np.random.default_rng(3)
-    ref, mid = np.array(spec["reference"]["direction"]), np.array(spec["reference"]["mid"])
-    lengths, starts = rng.integers(1, 30, 60), rng.integers(1, 370, 60)
-    parts = []
-    for n, first in zip(lengths, starts):
-        sign = rng.choice([-1, 0, 1])
-        step = sign*ref*rng.uniform(1, 4)+(0 if sign else rng.normal(0, 1, 3))
-        parts.append(np.c_[mid/.009+1+rng.normal(0, 20, 3)+np.arange(n)[:, None]*step, first+np.arange(n)])
-    values, offset = np.concatenate(parts), np.r_[0, np.cumsum(lengths)]
-    xyz, frames = ((values[:, :3]-1)*.009).astype("f4"), values[:, 3].astype("i4")
-    # 1) the packing equals its store_block (uid numbering aside)
-    pieces, _ = reader.split_gaps(offset, frames)
-    mine, _, _ = reader.pack(xyz, frames, pieces, 0, POINT)
-    theirs = np.zeros(len(values), POINT)
-    cursors = np.r_[0, np.cumsum(np.bincount(frames-1, minlength=400))][:-1].copy()
-    store_block(theirs, cursors, xyz, offset, frames, np.zeros(60, "u1"), np.zeros(len(values), "u1"), 1)
-    for key in ("p", "prev", "span"):
-        assert np.array_equal(mine[key], theirs[key])
-    # 2) the whole stage on one of its files: speeds, direction classes, steps
-    run = tmp_path/"run"
-    (run/"tracks").mkdir(parents=True)
-    (run/"tracks/x.mat").write_bytes(b"0")
-    entry = spec["files"][0]
-    (run/"run.json").write_text(json.dumps({"tracks": [{"name": "x.mat", "source": "/d/"+entry["name"], "bytes": entry["bytes"]}],
-                                            "sl_unit_um": 9., "sl_frame_ms": 2.5}), encoding="utf-8")
-    monkeypatch.setattr(reader, "sl_linked", lambda mat: True)
-    monkeypatch.setattr(reader, "read_sl", lambda mat, unit, dll: (xyz, offset, frames, "test"))
-    assert reader.main([str(run), "--repo", str(ROOT)]) == 0
-    m = MeasuredBubbles(run/"outputs/measured")
-    assert m.direction and np.array_equal(m.hue, track_hues(xyz, offset, np.diff(offset), spec["reference"])[0])
-    expected = [np.median(np.linalg.norm(np.diff(xyz[a:b].astype("f8"), axis=0), axis=1)*400) if b-a > 1 else np.nan
-                for a, b in zip(offset[:-1], offset[1:])]
-    assert np.allclose(m.speed, expected, equal_nan=True, rtol=1e-6)
-    rows = np.zeros(m.detections, POINT)
-    rows["p"], rows["uid"] = m.xyz, m.track
-    prev = np.full(m.detections, -1)
-    linked = m.next >= 0
-    prev[m.next[linked]] = np.flatnonzero(linked)
-    rows["prev"] = prev
-    for f in range(1, m.total):
-        a, b, c = m.ordered_offsets[f-1:f+2]
-        heads, _ = sample_heads(rows, a, b, c, np.zeros(3), np.array([1, 1, 1]), 1., .5)
-        _, shown, _ = m.heads(f, .5, True)
-        assert np.allclose(np.sort(heads["p"], axis=0), np.sort(shown.astype("f4"), axis=0), atol=1e-6)
+def test_camera_axes_follow_its_camera_convention():
+    from ulmvis.measured.styles import camera_axes
+    axes = camera_axes((0, 0, 5), (0, 0, 0), (0, 1, 0))  # looking down -z, y up
+    assert np.allclose(axes, np.eye(3))  # right x, up y, towards the viewer z (its Dataset.home)
+    axes = camera_axes((3, 1, 2), (0, 0, 0), (0, 0, 1))
+    assert np.allclose(np.cross(axes[0], axes[1]), axes[2]) and np.allclose(axes@axes.T, np.eye(3))
 
 
-@needs_numba
-def test_tracks_mat_files_use_wenyus_reader(tmp_path):
-    import ulmvis.measured.read_tracks as reader
+needs_rat_code = pytest.mark.skipif(
+    any(importlib.util.find_spec(m) is None for m in ("numba", "cv2", "h5py")) or sys.platform != "win32",
+    reason="the rat-brain viewer's preparation needs numba, opencv-python-headless and h5py on Windows (.venv314)")
+
+
+def write_selection(folder: Path):
+    """A classic tracks file ([z, x, y, t ms], 1 ms) and a classic SL_linked file without calibration."""
+    rng = np.random.default_rng(7)
+    folder.mkdir(parents=True)
+    cells = np.empty((30, 1), object)
+    for k in range(30):
+        n, t0, p0 = rng.integers(3, 12), rng.integers(0, 200), rng.uniform(0, 2, 3)
+        cells[k, 0] = np.c_[np.full(n, p0[0]), p0[1]+np.arange(n)*.02*(1 if k % 3 else -1), np.full(n, p0[2]),
+                            t0+np.arange(n)*1.]
+    savemat(folder/"a.mat", {"tracks": cells})
+    linked = np.empty((1, 20), dtype=[("centroid_x", "O"), ("centroid_y", "O"), ("centroid_z", "O"), ("frame", "O")])
+    for k in range(20):
+        n, f0, c = rng.integers(2, 8), rng.integers(1, 90), rng.uniform(10, 200, 3)
+        linked[0, k] = (c[0]+np.arange(n)*2., np.full(n, c[1]), np.full(n, c[2]), f0+np.arange(n).astype(float))
+    savemat(folder/"b.mat", {"SL_linked": linked})
+
+
+@needs_rat_code
+def test_stage_runs_its_prepare_selection_and_the_viewer_plays_it(tmp_path):
+    from ulmvis.app import pipeline
+    from ulmvis.measured import prepare_bubbles
+    from ulmvis.measured.rat_playback import RatPlayback
+    from ulmvis.measured.styles import LOOKS, RatStyles
     run = tmp_path/"run"
-    (run/"tracks").mkdir(parents=True)
-    cells = np.empty((2, 1), object)
-    cells[0, 0] = np.c_[np.linspace(0, 1, 5), np.zeros(5), np.zeros(5), np.arange(5)*2.5]  # z, x, y, t ms
-    cells[1, 0] = np.c_[np.zeros(4), np.arange(4)*.01, np.zeros(4), 10+np.array([0, 2.5, 7.5, 10])]  # one missing frame
-    savemat(run/"tracks/a.mat", {"tracks": cells})
-    (run/"run.json").write_text(json.dumps({"tracks": [{"name": "a.mat", "source": "/x/a.mat", "bytes": 1}],
+    write_selection(run/"tracks")
+    (run/"run.json").write_text(json.dumps({"tracks": [{"name": n, "source": n, "bytes": 1} for n in ("a.mat", "b.mat")],
                                             "sl_unit_um": 9., "sl_frame_ms": 2.5}), encoding="utf-8")
-    assert reader.main([str(run), "--repo", str(ROOT)]) == 0
-    m = MeasuredBubbles(run/"outputs/measured")
-    assert m.speed.tolist() == [100., 4., 4.] and m.track_length.tolist() == [5, 2, 2] and not m.direction
-    assert m.heads(1, .5, True)[1].tolist() == [[0, 0, .125]]  # rows [z, x, y] -> x, y, z
+    assert prepare_bubbles.main([str(run), "--repo", str(ROOT)]) == 0
+    report = json.loads((run/pipeline.MEASURED/"bubbles.json").read_text(encoding="utf-8"))
+    assert report["kinds"] == ["tracks", "SL_linked"] and report["sl_values_passed"]
+    playback = RatPlayback(pipeline.bubble_cache(run))
+    assert playback.names == ["a.mat", "b.mat"] and playback.frames(True) == sum(playback.sequence.lengths)
+    position = next(p for p in range(1, playback.frames(True)+1) if len(playback.heads(p, 0., True)[0]))
+    rows, moving, source = playback.heads(position, .5, True)
+    assert len(rows) and moving.dtype == bool
+    assert playback.colours(rows, source, "speed").shape == playback.colours(rows, source, "direction").shape == (len(rows), 3)
+    styles = RatStyles(playback)
+    cam = playback.data.home("detail", 16/9)
+    for _, look in LOOKS:
+        rgb, _ = styles.draw(cam, position, .5, True, 64, 36, look, colour="direction")
+        assert rgb.shape == (36, 64, 3) and rgb.dtype == np.uint8

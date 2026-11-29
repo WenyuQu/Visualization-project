@@ -17,7 +17,9 @@ render = ["pyvista>=0.49,<0.50", "vtk>=9.7.1,<9.8", "pillow>=12.3,<13"]
 video = ["imageio>=2.37,<3", "imageio-ffmpeg>=0.6,<0.7"]
 gui = ["PySide6-Essentials>=6.12,<6.13", "pyvistaqt>=0.13.1,<0.14", "QtPy>=2.4,<3"]
 reconstruction = ["scikit-image>=0.26,<0.27", "pyvista>=0.49,<0.50", "vtk>=9.7.1,<9.8"]
-viewer = ["pyvista>=0.49,<0.50", "vtk>=9.7.1,<9.8", "pillow>=12.3,<13", "PySide6-Essentials>=6.12,<6.13", "pyvistaqt>=0.13.1,<0.14", "QtPy>=2.4,<3"]
+viewer = ["pyvista>=0.49,<0.50", "vtk>=9.7.1,<9.8", "pillow>=12.3,<13", "PySide6-Essentials>=6.12,<6.13", "pyvistaqt>=0.13.1,<0.14", "QtPy>=2.4,<3",
+          # the rat-brain viewer's renderer (Style menu): its requirements-win-py314.txt pins
+          "numba>=0.68.1,<0.69", "opencv-python-headless>=4.14,<5"]
 
 [project.scripts]
 ulm-preprocess = "ulmvis.app.cli:preprocess_main"

@@ -9,7 +9,7 @@ the existing tools expect::
         ulmvis_config.json       stable preset (the viewer's export folder)
         tracks/*.mat             links (or copies) of the selected files
         outputs/jerman/          Wenyu's Jerman reconstruction (vessel_surface.vtp, run.json, ...)
-        outputs/measured/        the measured bubbles for the rat-brain viewer's method
+        outputs/measured/        the rat-brain viewer's playback cache for this selection (bubbles.json names it)
         failed/                  partial outputs moved aside before a retry (never deleted)
 
 Wenyu's reconstruction and the bubble reader run in his own Python 3.14 environment
@@ -33,7 +33,7 @@ NO_LIMIT = 2**62
 CONFIG_NAME = "ulmvis_config.json"
 JERMAN = "outputs/jerman"  # Wenyu's output folder (his reconstruct.py --out; must be new)
 VESSEL_MESH = JERMAN+"/vessel_surface.vtp"
-MEASURED = "outputs/measured"  # measured.npz + measured.json (rat-brain viewer's method)
+MEASURED = "outputs/measured"  # bubbles.json + selections/<key>/ (the rat-brain viewer's playback cache)
 # SL_link files store native positions and frame numbers; Wenyu's --sl-unit-um / --sl-frame-ms.
 SL_DEFAULTS = {"sl_unit_um": 9., "sl_frame_ms": 2.5}  # rat_brain_250225 (9 µm was conditional for it)
 # Kept for the code that is no longer a stage (Rongxi's tubes, Jerry's fit):
@@ -114,7 +114,9 @@ FITTED_FLOW = "outputs/fittedflow"  # Jerry's fit (no longer a stage; code kept)
 _JERMAN_GRID = re.compile(r"20 um grid")
 _JERMAN_FILE = re.compile(r"Acquisition (\d+)/(\d+): (\d+) tracks")
 _JERMAN_DONE = re.compile(r"Reconstruction saved to")
-_READ_FILE = re.compile(r"Read (\d+)/(\d+): (.+)")
+# The rat-brain viewer's selection.prepare_selection reports these lines.
+_CHECK_FILE = re.compile(r"Checking (\d+)/(\d+): (.+)")
+_READ_FILE = re.compile(r"Reading (\d+)/(\d+): (.+)")
 
 
 class ProgressParser:
@@ -150,10 +152,17 @@ class ProgressParser:
                 return Progress(1., "Reconstruction saved")
             return Progress()
         if stage == "bubbles":
-            match = _READ_FILE.search(line)
-            if match:
-                done, total = int(match.group(1)), int(match.group(2))
-                return Progress(.95*done/total, f"Reading measured bubbles {done}/{total}: {match.group(3)}")
+            for pattern, low, high, verb in ((_CHECK_FILE, 0., .15, "Checking"), (_READ_FILE, .15, .7, "Reading")):
+                match = pattern.search(line)
+                if match:
+                    done, total = int(match.group(1)), int(match.group(2))
+                    return Progress(low+(high-low)*(done-1)/total, f"{verb} file {done}/{total}: {match.group(3)}")
+            if line.startswith("Calculating density"):
+                return Progress(.75, "Density, reference view and playback cache")
+            if line.startswith("Scoring track visibility"):
+                return Progress(.9, "Scoring track visibility")
+            if line.startswith("Measured bubbles saved"):
+                return Progress(1., "Measured bubbles saved")
             return Progress()
         if stage in ("full_space", "continuous", "tubular") and event:
             name = event["event"]
@@ -198,7 +207,7 @@ class Stage:
 STAGES = (
     Stage("prepare", "Prepare selected track files", 2, "tracks/.complete"),
     Stage("reconstruct", "Reconstruction · Wenyu's Jerman method", 70, JERMAN+"/run.json"),
-    Stage("bubbles", "Measured bubbles · rat-brain viewer's reader", 28, MEASURED+"/measured.json"),
+    Stage("bubbles", "Measured bubbles · rat-brain viewer's preparation", 28, MEASURED+"/bubbles.json"),
 )
 BY_KEY = {stage.key: stage for stage in STAGES}
 _OUTPUTS = {"reconstruct": (JERMAN,), "bubbles": (MEASURED,)}
@@ -229,9 +238,15 @@ def command(run: Path, stage: str) -> list[str]:
             result += ["--sl-unit-um", f"{scale['sl_unit_um']:g}", "--sl-frame-ms", f"{scale['sl_frame_ms']:g}"]
         return result
     if stage == "bubbles":
-        script = Path(__file__).resolve().parents[1]/"measured"/"read_tracks.py"
+        script = Path(__file__).resolve().parents[1]/"measured"/"prepare_bubbles.py"
         return [str(jerman_python()), "-I", str(script), str(run), "--repo", str(checkout_root())]
     raise ValueError(f"Unknown stage {stage!r}")
+
+
+def bubble_cache(run: Path) -> Path:
+    """The rat-brain viewer's playback cache written by the *Measured bubbles* stage."""
+    report = json.loads((Path(run)/MEASURED/"bubbles.json").read_text(encoding="utf-8"))
+    return Path(run)/MEASURED/report["cache"]
 
 
 def sl_scale(run: Path) -> dict | None:

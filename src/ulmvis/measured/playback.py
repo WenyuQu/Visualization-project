@@ -1,5 +1,8 @@
 """Measured-bubble playback for the run viewer, following the rat-brain viewer (rendering/rat_brain_viewer).
 
+No longer used by the app (kept on request): superseded by the rat-brain viewer's own selection support
+(``prepare_bubbles.py``, ``rat_playback.py``).
+
 * **File order**: the run's files play one after another, each over its own frames, without the
   unknown gaps between recordings. **Frame overlay**: the same within-file frame of every file.
 * Between two consecutive frames of the same track the position is a straight-line step

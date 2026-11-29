@@ -163,12 +163,13 @@ class LauncherWindow(QMainWindow):
         self.frame_spin.setDecimals(3)
         self.frame_spin.setValue(pipeline.SL_DEFAULTS["sl_frame_ms"])
         self.frame_spin.setSuffix(" ms per frame")
-        form.addWidget(QLabel("SL_link scale"), 0, 0)
+        form.addWidget(QLabel("SL_link spacing"), 0, 0)
         form.addWidget(self.unit_spin, 0, 1)
         form.addWidget(QLabel("SL_link frame interval"), 1, 0)
         form.addWidget(self.frame_spin, 1, 1)
-        note = QLabel("Used only for SL_link files (native positions and frame numbers). "
-                      "rat_brain_250225: 9 µm (conditional for that dataset) and 2.5 ms.")
+        note = QLabel("For SL_link files. Wenyu's reconstruction always uses them; the bubbles use them only for "
+                      "SL_link files without calibration of their own (a verified rat_brain_250225 file has its own "
+                      "preset: 9 µm, conditional, and 2.5 ms). tracks files keep their own times.")
         note.setObjectName("muted")
         note.setWordWrap(True)
         form.addWidget(note, 2, 0, 1, 2)
@@ -567,7 +568,7 @@ class LauncherWindow(QMainWindow):
             configure_runtime(run)
             token = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")+"_"+uuid4().hex[:8]
             session = config.path("exports")/("viewer_"+token)
-            window = RunViewer(measured=run/pipeline.MEASURED, vessel_mesh=run/pipeline.VESSEL_MESH, session=session,
+            window = RunViewer(measured=pipeline.bubble_cache(run), vessel_mesh=run/pipeline.VESSEL_MESH, session=session,
                                run_name=run.name, vessel_note=self._vessel_note(run))
         except Exception as error:  # show any loading problem instead of closing the launcher
             QMessageBox.critical(self, "Cannot open viewer", f"{type(error).__name__}: {error}")

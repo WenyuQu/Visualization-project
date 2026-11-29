@@ -27,9 +27,13 @@ read with h5py.
 
 1. **Track data.** *Add files…* or *Add folder…* adds `.mat` files (`tracks` MAT files or
    `SL_link` files). Tick 1–168 of them. The source files are never changed.
-2. **SL_link scale and frame interval.** Used only for `SL_link` files, which store native
-   positions and frame numbers (Wenyu's `--sl-unit-um` and `--sl-frame-ms`). For
-   `rat_brain_250225`: 9 µm (conditional for that dataset) and 2.5 ms.
+2. **SL_link spacing and frame interval.** Wenyu's reconstruction always uses them for `SL_link`
+   files (`--sl-unit-um`, `--sl-frame-ms`). The bubbles follow the rat-brain viewer's rule: a file's
+   own calibration wins (a verified `rat_brain_250225` file has its preset: 9 µm, conditional, and
+   2.5 ms), and these values are passed only when the selection contains `SL_link` files, for files
+   without calibration. Its function takes one interval for the whole selection, so in a mixed
+   selection it also applies to `tracks` files without an interval of their own; a `tracks`-only
+   selection uses each file's own times.
 3. **Reconstruct and render.** Three stages: *Prepare*, *Reconstruction · Wenyu's Jerman
    method* (`reconstruct.py <run>/tracks --out <run>/outputs/jerman`; it reports progress while
    voting, not during the Jerman filter and the graph), and *Measured bubbles*.
@@ -38,40 +42,44 @@ read with h5py.
 | Part | Whose method | Code |
 |---|---|---|
 | Vessels | Wenyu's Jerman reconstruction, run unchanged | `reconstruction/jerman_vesselvio/` → `vessel_surface.vtp` |
-| Reading `SL_link` | rat-brain viewer's `raw_reader.dll` (or the same four fields with h5py) | `ulmvis.measured.read_tracks` |
-| Reading `tracks` MAT | Wenyu's `core.inputs.iter_tracks` | `ulmvis.measured.read_tracks` |
-| Track speed, flow direction | rat-brain viewer's `speed_colour.fill_medians`, `packing.track_hues`, run unchanged | `rendering/rat_brain_viewer/app/` |
-| Playback, steps between frames, colours | rat-brain viewer (`viewer.tick`, `motion.sample_heads`, `speed_colour`) | `ulmvis.measured.playback` (numpy port) |
-| Spheres, lights, display radii | as before: the release look used by Rongxi's Reference V1 | `ulmvis.rendering.reference_bubbles` |
+| Reading, calibration, track speeds, brightness grid, reference axis, playback cache | rat-brain viewer's `selection.prepare_selection` and `visibility.evidence`, run unchanged (in `.venv314`) | `ulmvis.measured.prepare_bubbles` |
+| Playback, clock, steps between frames, speed and direction colours | rat-brain viewer's `AcquisitionSequence`, `between_frames`, `TrackSpeeds`, `ramp_channel` | `ulmvis.measured.rat_playback` |
+| Style menu (Side lighting, Microbubble close-up, Vessel focus, Crisp, Original soft light), key light, depth slice | rat-brain viewer's `Renderer.draw` | `ulmvis.measured.styles` |
+| *Spheres* style (default): spheres, lights, display radii | as before: the release look used by Rongxi's Reference V1, placed and coloured by the rat-brain viewer's code | `ulmvis.rendering.reference_bubbles` |
 
-The rat-brain viewer draws with its own Direct3D window, which cannot run inside the app's
-PyVista view, so its method decides which bubbles are shown, where and in what colour, and the
-PyVista spheres draw them.
+Its renderer cannot draw vessel surfaces, so its picture is shown behind Wenyu's vessels in the
+app's PyVista view.
 
 ### Viewer
 
-- **Timeline:** *File order* plays the files one after another, each over its own frames,
-  without the unknown gaps between recordings. *Frame overlay* shows the same within-file frame of
-  every file. *File* jumps to a file.
-- **Playback:** 0.025×–1× of real time. Up to 0.10× each frame interval is shown in
-  `max(2, round(60/(Hz·rate)))` steps (six at 0.025× and 400 Hz), above that continuously. Between
-  two consecutive frames of the same track the position is a straight line; there is no step at
-  missing frames, track ends or file ends. Pausing shows the nearer measured frame; ‹ › and the
-  arrow keys step frames; Space plays/pauses.
-- **Colour:** *Track speed*: each track's median 3D step speed, 0–40 mm/s, grey when it was seen
-  once. *Flow direction*: displacement along the reference axis in `dataset_spec.json`: gold along,
-  blue against, lilac uncertain. That axis exists only for `rat_brain_250225` at 9 µm, so the
-  option is off for other data; no code in the repo computes the axis.
+- **Timeline:** *File order* plays the files one after another, each with its own length and
+  rate, without the unknown gaps between recordings. *Frame overlay* shows the same within-file
+  frame of every file. *File* jumps to a file.
+- **Playback:** 0.025×–1× of acquired time. Up to 0.10× each source interval is shown in
+  `max(2, round(60·interval/rate))` steps, above that continuously (its `viewer.tick`). Between two
+  consecutive frames of the same track the position is a straight line; no step at a gap, a track
+  end or a file end. Pausing shows the nearer measured frame; ‹ › and the arrow keys step frames;
+  Space plays/pauses.
+- **Colour:** *Track speed*: each track's median speed from its source positions and times,
+  0–40 mm/s, grey with fewer than two samples. *Flow direction*: displacement along the selection's
+  own reference axis (the dominant direction of track displacement): gold along, blue against,
+  lilac uncertain. Axes differ between selections (see the hint, or `scene.json`).
+- **Style:** *Spheres (as before)* or one of the rat-brain viewer's five styles, for every
+  selection, with its trails of recent positions. Its view is straight-on, so *Perspective* is off
+  while a style is on; the vessels are drawn over its picture. *Key light* (Side lighting) and
+  *Depth slice* are its own controls (the slice does not cut the vessels). With
+  `particle_d3d11.dll`, `soft_d3d11.dll`, `bead_d3d11.dll` and `layer_d3d11.dll` from its release in
+  `rendering/rat_brain_viewer/app/`, styles use Direct3D; otherwise its CPU fallback (Side lighting
+  then shows its Microbubble close-up, as in its own viewer).
 - **Camera:** *Fit to data*, *Front*, *Side*, *Top*, *Perspective*.
 - **Layers:** vessels on/off and their opacity.
 - **Click a bubble:** its file, track, frame, position, whether it is measured or a step between
   frames, track speed, direction and length. A white ring follows it.
 
-`tracks` MAT rows are [z, x, y, time ms] → x, y, z as in Wenyu's reader; frame numbers are time
-divided by the file's median time step. Tracks with missing frames are counted in pieces (speed
-and direction per piece). `SL_link` positions are centroids; Wenyu's reconstruction votes the
-tracker's `x_upd` states, so the bubbles and vessels share axes and scale but are not the same
-points.
+`tracks` MAT rows are [z, x, y, time ms] → x, y, z (as in Wenyu's reader); the rat-brain viewer
+keeps their times and samples off-grid tracks on its display clock. `SL_link` positions are
+centroids; Wenyu's reconstruction votes the tracker's `x_upd` states, so the bubbles and vessels
+share axes and scale but are not the same points.
 
 ## Runs, cancel and continue
 
@@ -79,11 +87,11 @@ points.
 <workspace>/runs/<name>/
   run.json  ulmvis_config.json  tracks/ (hard links, or copies on another drive)
   outputs/jerman/      Wenyu's outputs (vessel_surface.vtp, vascular_graph.vtp, branches.csv, run.json …)
-  outputs/measured/    measured.npz + measured.json
+  outputs/measured/    bubbles.json + selections/<key>/ (the rat-brain viewer's playback cache)
   failed/
 ```
 
-A stage is done when its marker exists (`outputs/jerman/run.json`, `outputs/measured/measured.json`).
+A stage is done when its marker exists (`outputs/jerman/run.json`, `outputs/measured/bubbles.json`).
 *Cancel* stops the current stage and keeps finished ones; *Continue* resumes. Partial output is
 moved to `failed/`, never deleted. Runs made with the earlier stages show *Continue* and run the
 two new stages.
@@ -93,10 +101,11 @@ two new stages.
 - `ulmvis.app.pipeline`: no Qt. Stages, commands, progress, run folders.
 - `ulmvis.app.launcher`: the window. Each stage runs as a separate `QProcess`.
 - `ulmvis.app.run_viewer`: the viewer, with its own clock.
-- `ulmvis.measured`: `read_tracks.py` (runs in `.venv314`) and `playback.py`.
-- Tests: `tests_modular/test_launcher_pipeline.py`, `tests_modular/test_measured_bubbles.py`. Its
-  comparisons with the rat-brain viewer's own code need numba, so they skip in the app's
-  environment; they run with `.venv314` once pytest is installed there.
+- `ulmvis.measured`: `prepare_bubbles.py` (runs in `.venv314`), `rat_playback.py`, `styles.py`;
+  `read_tracks.py` and `playback.py` are the earlier versions, kept but no longer used.
+- Tests: `tests_modular/test_launcher_pipeline.py`, `tests_modular/test_measured_bubbles.py`. The
+  stage test runs the rat-brain viewer's code for real and needs numba, OpenCV and h5py on Windows,
+  so it skips in the app's environment; it runs with `.venv314` once pytest is installed there.
   `ULM_PIPELINE_TEST=1` runs the real stages on synthetic tracks.
 
 No longer used by the app (code kept): Rongxi's reconstruction stages, Jerry's fit and fitted-flow

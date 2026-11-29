@@ -88,9 +88,12 @@ def test_progress_parsers_follow_the_real_log_lines():
     assert values == sorted(values) and values[1] == pytest.approx(.21) and values[-1] == 1
     assert jerman.feed("not json").fraction is None
     assert "no progress" in pipeline.ProgressParser("reconstruct").feed("Acquisition 1/1: 5 tracks").message
-    bubbles = pipeline.ProgressParser("bubbles")
-    progress = bubbles.feed("Read 2/4: SL_link_164546_224.mat (33,012 tracks, 97,369 detections, raw_reader.dll)")
-    assert progress.fraction == pytest.approx(.475) and "2/4" in progress.message
+    bubbles = pipeline.ProgressParser("bubbles")  # the rat-brain viewer's prepare_selection lines
+    values = [bubbles.feed(line).fraction for line in ("Checking 1/2: a.mat", "Checking 2/2: b.mat", "Reading 1/2: a.mat",
+              "Reading 2/2: b.mat", "Calculating density and the reference view from the selection…",
+              "Scoring track visibility…", "Measured bubbles saved: 166 positions in 50 tracks")]
+    assert values == sorted(values) and values[0] == 0 and values[-1] == 1
+    assert "2/2" in bubbles.feed("Reading 2/2: b.mat").message
     prepare = pipeline.ProgressParser("prepare")
     assert prepare.feed('{"event": "copy", "completed": 1, "total": 2}').fraction == pytest.approx(.5)
 
@@ -103,7 +106,7 @@ def test_commands_and_retries(files, tmp_path, monkeypatch):
     assert command[:2] == [str(python), str(pipeline.jerman_dir()/"reconstruct.py")]
     assert command[2:] == [str(run/"tracks"), "--out", str(run/pipeline.JERMAN), "--sl-unit-um", "9", "--sl-frame-ms", "2.5"]
     bubbles = pipeline.command(run, "bubbles")
-    assert bubbles[0] == str(python) and bubbles[2].endswith("read_tracks.py") and bubbles[3] == str(run)
+    assert bubbles[0] == str(python) and bubbles[2].endswith("prepare_bubbles.py") and bubbles[3] == str(run)
     assert pipeline.command(run, "prepare")[-2:] == ["prepare", str(run)]
     (run/pipeline.MEASURED).mkdir(parents=True)
     moved = pipeline.set_aside_partial(run, "bubbles")
