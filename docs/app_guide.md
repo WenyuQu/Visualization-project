@@ -37,6 +37,8 @@ read with h5py.
 3. **Reconstruct and render.** Three stages: *Prepare*, *Reconstruction · Wenyu's Jerman
    method* (`reconstruct.py <run>/tracks --out <run>/outputs/jerman`; it reports progress while
    voting, not during the Jerman filter and the graph), and *Measured bubbles*.
+   **Render only** skips the reconstruction: *Prepare* and *Measured bubbles*, then the viewer
+   shows the bubbles without vessels.
 4. The viewer opens when the last stage finishes.
 
 | Part | Whose method | Code |
@@ -78,8 +80,9 @@ its transport bar (Play/Pause, ‹ ›, timeline, clock, speed).
 - **Playback:** 0.025×–1× of acquired time; up to 0.10× each source interval is shown in
   `max(2, round(60·interval/rate))` steps (its `viewer.tick`). Pausing shows the nearer measured
   frame; ‹ › and the arrow keys step frames; Space plays/pauses; F11 full screen.
-- **Export film…:** one MP4, 1920 × 1080, 30 fps, 15 s, in the current style, colour and vessel
-  settings: 0–9 s one full turn around *Full view (side)*'s vertical axis, 9–13 s a zoom into the
+- **Export film…:** one 15 s MP4 in the current style, colour and vessel settings. Its window has
+  three sliders: resolution (720p, 1080p, 1440p, 4K), frame rate (15–60 fps) and quality (1–10;
+  defaults 1080p, 30 fps, 8). Higher settings take longer to export and make larger files. The shot: 0–9 s one full turn around *Full view (side)*'s vertical axis, 9–13 s a zoom into the
   *Gold/blue close-up*, 13–15 s a hold. The bubbles keep playing at the chosen speed from the time
   shown. The depth slice is not applied in the film. Needs the `video` extra.
 

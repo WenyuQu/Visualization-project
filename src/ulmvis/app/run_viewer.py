@@ -21,7 +21,8 @@ from time import perf_counter
 import numpy as np
 from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame,
+                               QHBoxLayout, QLabel, QMainWindow, QMessageBox,
                                QProgressDialog, QPushButton, QScrollArea, QSizePolicy, QSlider, QStackedWidget,
                                QToolButton, QVBoxLayout, QWidget)
 
@@ -78,8 +79,45 @@ def apply_camera(camera, shot) -> None:
     camera.parallel_scale = float(shot.height)/2
 
 
+class FilmOptions(QDialog):
+    """Export film settings: resolution (720p to 4K), frame rate (15-60 fps) and quality (1-10)."""
+
+    def __init__(self, parent, film):
+        super().__init__(parent)
+        self.film = film
+        self.setWindowTitle("Export film")
+        form = QFormLayout(self)
+        self.resolution = self._slider(form, "Resolution", 0, len(film.RESOLUTIONS)-1,
+                                       [size for _, size in film.RESOLUTIONS].index(film.SIZE),
+                                       lambda i: "{} · {} × {}".format(film.RESOLUTIONS[i][0], *film.RESOLUTIONS[i][1]))
+        self.fps = self._slider(form, "Frame rate", *film.FPS_RANGE, film.FPS, lambda v: f"{v} fps")
+        self.quality = self._slider(form, "Quality", *film.QUALITY_RANGE, film.QUALITY, lambda v: f"{v} / 10")
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+
+    @staticmethod
+    def _slider(form, name, low, high, value, text):
+        row = QHBoxLayout()
+        slider = QSlider(Qt.Orientation.Horizontal)
+        slider.setRange(low, high)
+        slider.setValue(value)
+        slider.setMinimumWidth(260)
+        shown = label(text(value))
+        shown.setMinimumWidth(150)
+        slider.valueChanged.connect(lambda v: shown.setText(text(v)))
+        row.addWidget(slider, 1)
+        row.addWidget(shown)
+        form.addRow(name, row)
+        return slider
+
+    def values(self) -> tuple[tuple[int, int], int, int]:
+        return self.film.RESOLUTIONS[self.resolution.value()][1], self.fps.value(), self.quality.value()
+
+
 class RunViewer(QMainWindow):
-    def __init__(self, *, measured: Path, vessel_mesh: Path, session: Path, run_name: str = "", vessel_note: str = ""):
+    def __init__(self, *, measured: Path, vessel_mesh: Path | None, session: Path, run_name: str = "", vessel_note: str = ""):
         super().__init__()
         import pyvista as pv
         from pyvista.plotting.themes import Theme
@@ -90,7 +128,7 @@ class RunViewer(QMainWindow):
         self.session = Path(session)
         self.session.mkdir(parents=True, exist_ok=True)
         self.vessel_note, self.run_name = vessel_note, run_name
-        self.vessel_mesh_path = Path(vessel_mesh)
+        self.vessel_mesh_path = Path(vessel_mesh) if vessel_mesh is not None else None  # None: Render only
         try:
             self.data = RatPlayback(measured)
         except ImportError as error:
@@ -124,7 +162,8 @@ class RunViewer(QMainWindow):
         self._style_key = None
         self._texture = None
         self._style_count = None
-        self.setWindowTitle(f"ULMvis | {run_name or 'run'} | Vessels + measured bubbles")
+        self.setWindowTitle(f"ULMvis | {run_name or 'run'} | "
+                            +("Vessels + measured bubbles" if vessel_mesh is not None else "Measured bubbles"))
         self.resize(1500, 920)
 
         theme = Theme()
@@ -135,7 +174,7 @@ class RunViewer(QMainWindow):
         self.plotter.iren.clear_key_event_callbacks()
         self.plotter.iren.interactor.RemoveObservers("CharEvent")
         pv.global_theme.allow_empty_mesh = True
-        self.vessel_mesh = pv.read(vessel_mesh)
+        self.vessel_mesh = pv.read(vessel_mesh) if vessel_mesh is not None else pv.PolyData()
         self.vessel_actor = self.plotter.add_mesh(
             self.vessel_mesh, color="#9fb3c8", opacity=.25, smooth_shading=True, name="reconstructed_vessels",
             ambient=.35, diffuse=.75, specular=.1, reset_camera=False)
@@ -189,8 +228,8 @@ class RunViewer(QMainWindow):
         shot.clicked.connect(self.save_screenshot)
         header.addWidget(shot)
         self.film_button = QPushButton("Export film…")
-        self.film_button.setToolTip("One MP4 (1920 × 1080, 30 fps, 15 s): a full turn around the data, then a zoom "
-                                    "into the Gold/blue close-up. The bubbles keep playing at the chosen speed.")
+        self.film_button.setToolTip("One 15 s MP4: a full turn around the data, then a zoom into the Gold/blue "
+                                    "close-up. Choose resolution, frame rate and quality.")
         self.film_button.clicked.connect(self.export_film)
         header.addWidget(self.film_button)
         header.addWidget(label("Timeline", "sub"))
@@ -266,7 +305,8 @@ class RunViewer(QMainWindow):
         side.addWidget(self.slab)
 
         side.addSpacing(6)
-        side.addWidget(label("Vessels", "section"))
+        vessel_heading = label("Vessels", "section")
+        side.addWidget(vessel_heading)
         self.vessel_box = QCheckBox("Reconstructed vessels")
         self.vessel_box.setChecked(True)
         self.vessel_box.setToolTip(self.vessel_note+f" · {self.vessel_mesh.n_cells:,} triangles")
@@ -279,10 +319,18 @@ class RunViewer(QMainWindow):
         self.vessel_opacity.valueChanged.connect(self.set_vessel_opacity)
         self.vessel_label = label("25%", "help")
         self.vessel_label.setMinimumWidth(36)
-        row.addWidget(label("Opacity", "help"))
+        opacity_label = label("Opacity", "help")
+        row.addWidget(opacity_label)
         row.addWidget(self.vessel_opacity, 1)
         row.addWidget(self.vessel_label)
         side.addLayout(row)
+        if self.vessel_mesh_path is None:  # Render only: no vessel controls
+            self.vessel_box.blockSignals(True)
+            self.vessel_box.setChecked(False)
+            self.vessel_box.blockSignals(False)
+            self.vessel_actor.SetVisibility(False)
+            for widget in (vessel_heading, self.vessel_box, opacity_label, self.vessel_opacity, self.vessel_label):
+                widget.hide()
 
         side.addSpacing(6)
         self.fold = QToolButton()
@@ -727,18 +775,22 @@ class RunViewer(QMainWindow):
         except ImportError:
             QMessageBox.warning(self, "Export film", "Writing MP4 needs the video extra: pip install -e \".[video]\"")
             return
+        options = FilmOptions(self, film)
+        if options.exec() != QDialog.DialogCode.Accepted:
+            return
+        size, fps, quality = options.values()
         path, _ = QFileDialog.getSaveFileName(self, "Export film", str(self.session/"film.mp4"), "MP4 video (*.mp4)")
         if not path:
             return
         was_playing = self.playing
         self.set_playing(False)
-        times = film.frame_times()
+        times = film.frame_times(fps)
         progress = QProgressDialog("Rendering the film…", "Cancel", 0, len(times), self)
         progress.setWindowTitle("Export film")
         progress.setWindowModality(Qt.WindowModality.WindowModal)
         progress.setMinimumDuration(0)
         try:
-            self._write_film(Path(path), film, imageio, times, progress)
+            self._write_film(Path(path), film, imageio, times, progress, size, fps, quality)
         except Exception as error:
             QMessageBox.critical(self, "Export film", f"{type(error).__name__}: {error}")
         finally:
@@ -746,10 +798,11 @@ class RunViewer(QMainWindow):
             if was_playing:
                 self.set_playing(True)
 
-    def _write_film(self, path: Path, film, imageio, times, progress):
+    def _write_film(self, path: Path, film, imageio, times, progress, size=None, fps=None, quality=None):
         import pyvista as pv
         from ulmvis.rendering.reference_bubbles import ReferenceBubbles, apply_release_lights, display_radii
-        w, h = film.SIZE
+        w, h = size or film.SIZE
+        fps, quality = fps or film.FPS, quality or film.QUALITY
         aspect = w/h
         full = film.Shot(*self._home_shot("side", aspect))
         detail = film.Shot(*self._home_shot("detail", aspect))
@@ -789,7 +842,7 @@ class RunViewer(QMainWindow):
                 texture.InterpolateOff()
                 off.renderer.SetBackgroundTexture(texture)
                 off.renderer.TexturedBackgroundOn()
-            writer = imageio.get_writer(str(path), fps=film.FPS, codec="libx264", quality=8, macro_block_size=1)
+            writer = imageio.get_writer(str(path), fps=fps, codec="libx264", quality=quality, macro_block_size=1)
             looks = set()
             try:
                 for k, t in enumerate(times):
