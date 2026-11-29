@@ -13,7 +13,7 @@ os.environ.setdefault('OPENBLAS_NUM_THREADS','1')
 from PyQt5 import QtCore as C, QtGui as G, QtWidgets as Q
 import numpy as np
 
-from renderer import Dataset, Renderer, HERE, FRAMES, ZOOM_START_MM, INSPECTION_HEIGHT_MM
+from renderer import Dataset, Renderer, HERE, ZOOM_START_MM, INSPECTION_HEIGHT_MM
 from picking import pick_displayed
 from acquisition import AcquisitionSequence, file_clock
 from motion import between_frames
@@ -111,6 +111,9 @@ class Canvas(Q.QWidget):
                       self.owner.display_colour,self.owner.display_heads)
         p.setRenderHint(G.QPainter.Antialiasing,True);p.setFont(G.QFont('Segoe UI',9))
         scale=.1 if cam.height<1.1 else (.25 if cam.height<2.8 else (.5 if cam.height<5 else 2))
+        if self.owner.selected:
+            scale=10.**math.floor(math.log10(cam.height*.12))
+            scale*=5 if 5*scale<=cam.height*.12 else (2 if 2*scale<=cam.height*.12 else 1)
         px=scale*self.height()/cam.height
         x=18;y=self.height()-18
         p.setPen(G.QPen(G.QColor('#e0d7e7'),1.3))
@@ -194,7 +197,7 @@ class Canvas(Q.QWidget):
 
     def wheelEvent(self,e):
         cam=self.owner.camera;old=cam.height
-        new=float(np.clip(old*math.exp(-e.angleDelta().y()*.00155),.27,37.))
+        new=float(np.clip(old*math.exp(-e.angleDelta().y()*.00155),*self.owner.zoom_limits))
         pos=e.pos()
         if new<ZOOM_START_MM<=old and self.owner.ready and self.owner.look=='studio' and cam.slab:
             offset=self.owner.display_source.focus_depth(cam,self.width(),self.height(),self.owner.display_local,
@@ -237,8 +240,8 @@ class Canvas(Q.QWidget):
         cam=window.camera
         window.pivot=world
         if double and cam.height>=ZOOM_START_MM:
-            cam.center=world.copy();cam.height=max(.65,min(2.2,cam.height*.58))
-            cam.slab=.76;window.slab.setChecked(True)
+            cam.center=world.copy();cam.height=(max(window.zoom_limits[0],min(window.data.meta['reference']['width'],cam.height*.58)) if window.selected else max(.65,min(2.2,cam.height*.58)))
+            cam.slab=window.slab_depth;window.slab.setChecked(True)
         else:
             cam.center+=float((world-cam.center)@cam.axes[2])*cam.axes[2]
         self.show_notice(pos,world,'Focused on current bubble' if source==frame else 'Focused on trail position')
@@ -252,14 +255,22 @@ def label(text,kind=None):
 
 
 class Window(Q.QMainWindow):
-    def __init__(self,receipt=None,closeup=False,ordered=True,look='studio',colour='direction',scene_dir=None,rate=.10):
+    def __init__(self,receipt=None,closeup=False,ordered=True,look='studio',colour='direction',scene_dir=None,rate=.10,on_choose=None,view_mode=None):
         super().__init__();self.receipt=receipt;self.receipt_phase=0;self.first_paint=0.;self.paints=0
         self.data=Dataset(scene_dir)
         self.sequence=AcquisitionSequence(self.data)
+        self.selected='selection_key' in self.data.meta
+        self.subject='Microbubble tracks' if self.selected else 'Rat brain'
+        self.slab_depth=self.data.meta['reference']['half_depth']
+        field=self.data.home('side').height
+        self.zoom_limits=(max(self.data.min_field*.25,field/200.),field*4) if self.selected else (.27,37.)
+        inputs=self.data.meta.get('inputs',[])
+        self.track_clock=any(row['kind']=='tracks' for row in inputs)
+        self.mixed_clock=not np.allclose(self.sequence.rates,self.sequence.hz)
         self.ordered=ordered;self.last_block=1
-        self.mode='detail' if closeup or not ordered else 'side';self.camera=self.data.home(self.mode)
-        if closeup:self.camera.height=INSPECTION_HEIGHT_MM
-        self.frame=1 if ordered else 121
+        self.mode=view_mode or ('detail' if closeup or not ordered else 'side');self.camera=self.data.home(self.mode)
+        if closeup and not self.selected:self.camera.height=INSPECTION_HEIGHT_MM
+        self.frame=1 if ordered else min(121,self.sequence.per_file)
         self.phase=0.;self.display_phase=0.;self.display_heads=None
         self.display_camera=None;self.display_frame=self.frame;self.display_local=self.frame
         self.display_block=0;self.display_source=self.data
@@ -272,12 +283,17 @@ class Window(Q.QMainWindow):
         base=Q.QWidget();self.setCentralWidget(base)
         root=Q.QVBoxLayout(base);root.setContentsMargins(20,15,20,13);root.setSpacing(12)
         header=Q.QHBoxLayout();root.addLayout(header)
-        self.heading=label('Rat brain · '+COLOUR_NAMES[colour],'title')
+        self.heading=label(self.subject+' · '+COLOUR_NAMES[colour],'title')
         identity=Q.QVBoxLayout()
         identity.setSpacing(1)
         identity.addWidget(self.heading)
-        identity.addWidget(label('Measured tracks · Interpolated playback','sub'))
+        identity.addWidget(label('Timestamped tracks · Interpolated playback' if self.track_clock else 'Measured tracks · Interpolated playback','sub'))
         header.addLayout(identity);header.addStretch()
+        if on_choose is not None:
+            self.select_mat=Q.QPushButton('MAT files…')
+            self.select_mat.setAccessibleName('Select MAT files')
+            self.select_mat.clicked.connect(lambda:on_choose(self))
+            header.addWidget(self.select_mat)
         header.addWidget(label('Timeline','sub'))
         self.timeline=Q.QComboBox();self.timeline.setAccessibleName('Playback timeline')
         self.timeline.addItem('File order',True);self.timeline.addItem('Frame overlay',False)
@@ -293,7 +309,7 @@ class Window(Q.QMainWindow):
         side=Q.QVBoxLayout(panel);side.setContentsMargins(16,17,16,16);side.setSpacing(9)
         side.addWidget(label('View','section'));self.views={}
         for mode,name in MODES.items():
-            b=Q.QPushButton(name);b.setCheckable(True);b.setChecked(mode==self.mode)
+            b=Q.QPushButton(name.replace('Whole brain','Full view') if self.selected else name);b.setCheckable(True);b.setChecked(mode==self.mode)
             b.clicked.connect(lambda checked,k=mode:self.home(k));side.addWidget(b);self.views[mode]=b
         side.addSpacing(5)
         appearance=Q.QHBoxLayout();appearance.addWidget(label('Style','section'))
@@ -315,11 +331,11 @@ class Window(Q.QMainWindow):
         side.addSpacing(11)
         self.slab=Q.QPushButton('Depth slice');self.slab.setCheckable(True)
         self.slab.setChecked(bool(self.camera.slab))
-        self.slab.setToolTip('Show positions within 0.76 mm on either side of the focus. Turn off to show all depths.')
+        self.slab.setToolTip(f'Show positions within {self.slab_depth:.3g} mm on either side of the focus.')
         self.slab.clicked.connect(self.toggle_slab);side.addWidget(self.slab)
         side.addStretch();side.addWidget(label('Bubbles in view','section'))
         self.heads=label('…','readout');side.addWidget(self.heads)
-        self.heads.setToolTip('Counts visible track positions at the displayed time, including dim bubbles. Pause or step to see a measured frame.')
+        self.heads.setToolTip('Counts visible track positions at the displayed time, including dim bubbles. Timestamped tracks may be sampled on a display clock.')
         self.file_picker=Q.QComboBox();self.file_picker.setAccessibleName('Jump to acquisition file')
         for block,name in enumerate(self.sequence.names,1):
             self.file_picker.addItem(f'{block:03d} / {len(self.sequence.names)}')
@@ -343,10 +359,22 @@ class Window(Q.QMainWindow):
         for value in PLAYBACK_RATES:
             self.speed.addItem(f'{value:.3f}×' if value==.025 else f'{value:.2f}×',value)
         self.speed.setCurrentIndex(self.speed.findData(rate))
-        self.speed.setToolTip('At 0.025×, each measured interval has six display steps. Pause or use the arrow keys for measured frames.')
+        self.speed.setToolTip('Slow playback interpolates consecutive positions. Pause or use the arrow keys to step through the file timeline.')
         self.speed.currentIndexChanged.connect(self.change_rate);transport.addWidget(self.speed)
-        help_text=label('Click a bubble to focus  ·  Drag to rotate  ·  Scroll to zoom  ·  Shift+drag to pan  ·  Space to play/pause      * Scale assumes 9 µm per native unit.','help')
+        calibration='Scale assumes 9 µm per native unit.'
+        if self.selected:
+            choices=set()
+            for row in inputs:
+                if row['unit_um'] is None:choices.add('track coordinates in mm')
+                else:
+                    units=row['unit_um']
+                    txt=(format(units[0],'g') if min(units)==max(units) else ' × '.join(format(x,'g') for x in units))
+                    choices.add(txt+' µm / unit ('+row['space_source']+')')
+            calibration='Scale: '+('per-file calibration in mm' if len(choices)>2 else ' · '.join(sorted(choices)))
+        help_text=label('Click a bubble to focus  ·  Drag to rotate  ·  Scroll to zoom  ·  Shift+drag to pan  ·  Space to play/pause      * '+calibration,'help')
         help_text.setWordWrap(True)
+        if self.track_clock:
+            help_text.setToolTip('Physical tracks use the timestamps stored in each trajectory. A shared acquisition start is unknown unless supplied by the data. Off-grid tracks are interpolated onto their file display clock.')
         root.addWidget(help_text)
         self.resize_timer=C.QTimer(self);self.resize_timer.setSingleShot(True);self.resize_timer.setInterval(80)
         self.resize_timer.timeout.connect(self.resized)
@@ -400,7 +428,7 @@ class Window(Q.QMainWindow):
 
     def show_colour(self,colour):
         self.legend.setCurrentIndex(self.colour_picker.findData(colour))
-        self.heading.setText('Rat brain · '+COLOUR_NAMES[colour])
+        self.heading.setText(self.subject+' · '+COLOUR_NAMES[colour])
         self.views['detail'].setText('Branch close-up' if colour=='speed' else MODES['detail'])
 
     def change_colour(self,index):
@@ -417,23 +445,28 @@ class Window(Q.QMainWindow):
     def update_time_controls(self):
         self.file_label.setVisible(self.ordered);self.file_picker.setVisible(self.ordered)
         self.scrub.setAccessibleName('Frame across all acquisitions' if self.ordered else 'Frame within an acquisition')
-        note=('Acquired time starts at zero and adds one second per file. Gaps between acquisitions are unknown and excluded.'
+        note=('Playback time sums the selected file durations and excludes unknown gaps between files.'
               if self.ordered else 'Overlay all acquisitions at the same within-file frame.')
+        if self.track_clock: note+=' Timestamp tracks follow their stored time origins; a common acquisition start is not established.'
+        if not self.ordered and self.mixed_clock: note+=' The display advances at the first file’s rate; matching frame numbers may correspond to different times.'
         self.clock.setToolTip(note);self.scrub.setToolTip(note)
         self.setWindowTitle(self.heading.text()+' | Click to focus · '+self.timeline.currentText()+' · '+self.appearance.currentText())
 
     def show_time(self,position,block,local,phase=0.):
-        hz=self.sequence.hz;per_file=self.sequence.per_file
+        per_file=self.sequence.lengths[block-1] if block else self.sequence.per_file
+        elapsed=self.sequence.clock(position,phase,bool(block))
         if block:
             if self.file_picker.currentIndex()!=block-1:self.file_picker.setCurrentIndex(block-1)
             name=self.sequence.names[block-1]
             self.file_picker.setToolTip(name)
             stamp=file_clock(name)
-            self.source_note.setText(f'Frame {local:03d} / {per_file} in file'+(f'\nFilename time {stamp}' if stamp else ''))
-            self.clock.setText(f'Frame {position:,} / {self.sequence.total:,}   ·   Acquired time {(position-1+phase)/hz:.4f} s')
+            caption=f'Filename time {stamp}' if stamp!=name else name
+            self.source_note.setText(f'Frame {local:03d} / {per_file} in file'+(f'\n{caption}' if caption else ''))
+            self.clock.setText(f'Frame {position:,} / {self.sequence.total:,}   ·   Playback {elapsed:.4f} s')
         else:
             self.source_note.setText(f'{len(self.sequence.names)} acquisitions\nOverlaid by frame number')
-            self.clock.setText(f'Frame {local:03d} / {per_file}   ·   {(local-1+phase)*1000/hz:.1f} ms')
+            suffix='mixed frame intervals' if self.mixed_clock else f'{elapsed*1000:.1f} ms'
+            self.clock.setText(f'Frame {local:03d} / {per_file}   ·   {suffix}')
 
     def change_timeline(self,index):
         ordered=self.timeline.itemData(index)
@@ -444,7 +477,8 @@ class Window(Q.QMainWindow):
         block,local=self.sequence.locate(current,self.ordered)
         if block:self.last_block=block
         self.ordered=ordered
-        self.frame=(self.last_block-1)*self.sequence.per_file+local if ordered else local
+        self.frame=self.sequence.position(self.last_block,local) if ordered else local
+        self.phase=0.
         self.scrub.blockSignals(True)
         self.scrub.setRange(1,self.frame_limit);self.scrub.setValue(self.frame)
         self.scrub.blockSignals(False)
@@ -453,7 +487,7 @@ class Window(Q.QMainWindow):
         self.anchor();self.epoch+=1;self.request()
 
     def jump_file(self,index):
-        if self.ordered:self.seek(index*self.sequence.per_file+1)
+        if self.ordered:self.seek(self.sequence.position(index+1,1))
 
     def request(self):
         if self.closed:return
@@ -505,7 +539,7 @@ class Window(Q.QMainWindow):
         if self.navigating:self.camera_changed()
 
     def toggle_slab(self,checked):
-        self.camera.slab=.76 if checked else 0.
+        self.camera.slab=self.slab_depth if checked else 0.
         self.camera_changed()
 
     def change_look(self,index):
@@ -528,14 +562,15 @@ class Window(Q.QMainWindow):
         self.fullscreen.setText('Exit full screen' if self.isFullScreen() else 'Full screen')
 
     def anchor(self):
-        self.frame_anchor=self.frame+self.phase;self.time_anchor=time.perf_counter()
-        self.substeps=max(2,round(60/(self.sequence.hz*self.rate))) if self.rate<=.10 else 1
+        self.frame_anchor=self.sequence.clock(self.frame,self.phase,self.ordered);self.time_anchor=time.perf_counter()
+        self.substeps=max(2,round(60*self.sequence.interval(self.frame,self.ordered)[0]/self.rate)) if self.rate<=.10 else 1
         self.next_source_due=self.time_anchor+self.sample_interval()
 
     def sample_interval(self):
         if self.rate>.10:return 1/60.
-        steps=self.substeps if self.frame%self.sequence.per_file else 1
-        return 1./(self.sequence.hz*self.rate*steps)
+        interval,boundary=self.sequence.interval(self.frame,self.ordered)
+        self.substeps=max(2,round(60*interval/self.rate))
+        return interval/(self.rate*(1 if boundary else self.substeps))
 
     def set_playing(self,on):
         if self.playing==on:return
@@ -576,15 +611,15 @@ class Window(Q.QMainWindow):
             if (self.display_look!=self.look or self.display_frame!=self.frame
                     or self.display_phase!=self.phase or bool(self.display_block)!=self.ordered):return
             step=math.floor(self.phase*self.substeps+1.e-8)+1
-            if step>=self.substeps or self.frame%self.sequence.per_file==0:
+            if step>=self.substeps or self.sequence.interval(self.frame,self.ordered)[1]:
                 self.frame=self.frame%self.frame_limit+1
                 self.phase=0.
             else:self.phase=step/self.substeps
         else:
-            target=self.frame_anchor+(now-self.time_anchor)*self.sequence.hz*self.rate
-            position=min(target,self.frame_limit) if self.ordered else 1+(target-1)%self.frame_limit
+            target=self.frame_anchor+(now-self.time_anchor)*self.rate
+            position=self.sequence.from_seconds(target,self.ordered)
             self.frame=int(position)
-            self.phase=position-self.frame if self.frame%self.sequence.per_file else 0.
+            self.phase=0. if self.sequence.interval(self.frame,self.ordered)[1] else position-self.frame
         self.next_source_due=max(now,self.next_source_due+self.sample_interval())
         self.request()
 
@@ -606,7 +641,9 @@ class Window(Q.QMainWindow):
         device_width=max(60,min(300,self.width()-700))
         self.device.setText(self.device.fontMetrics().elidedText(device_text,Qt.ElideRight,device_width))
         self.lamp.setEnabled(backend in ('gpu','warp'))
-        error=self.worker.renderer.soft_error if look=='soft' else (self.worker.renderer.lighting_error if look=='studio' else None)
+        error={'soft':self.worker.renderer.soft_error,'studio':self.worker.renderer.lighting_error,
+               'beads':self.worker.renderer.bead_error,'clean':self.worker.renderer.layer_error,
+               'clear':self.worker.renderer.layer_error}.get(look)
         self.device.setToolTip(error or device)
         self.scrub.blockSignals(True);self.scrub.setValue(f);self.scrub.blockSignals(False)
         self.show_time(f,block,local,phase)
@@ -623,7 +660,7 @@ class Window(Q.QMainWindow):
                 stage.write_text(json.dumps(dict(pid=os.getpid(),title=self.windowTitle(),frame=f,
                     timeline='file_order' if block else 'overlay',total_frames=self.frame_limit,
                     file_number=block,filename=self.sequence.names[block-1] if block else None,
-                    within_file_frame=local,interpolation_fraction=phase,time_s=(f-1+phase)/self.sequence.hz,
+                    within_file_frame=local,interpolation_fraction=phase,time_s=self.sequence.clock(f,phase,bool(block)),
                     visible_heads=n,blocks=self.data.meta['blocks'],full_data=self.data.meta['heads'],
                     presented=self.paints,elapsed=elapsed,playing=self.playing,visible=True,
                     look=look,colour=colour,light=light,render_backend=backend,device=device,view=self.mode,
@@ -644,7 +681,7 @@ def application():
     Q.QApplication.setAttribute(Qt.AA_EnableHighDpiScaling)
     C.QLocale.setDefault(C.QLocale(C.QLocale.English,C.QLocale.UnitedKingdom))
     app=Q.QApplication.instance() or Q.QApplication(sys.argv[:1])
-    app.setApplicationName('Rat Brain Microbubble Viewer')
+    app.setApplicationName('3D Microbubble Viewer')
     fonts=G.QFontDatabase()
     if 'Segoe UI' not in fonts.families():
         font_dir=Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts'

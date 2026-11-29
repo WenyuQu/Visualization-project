@@ -53,10 +53,11 @@ def verify_scene(folder):
         order_a,order_b = np.argsort(start['uid']),np.argsort(actual.rows['uid'])
         for attr in ('uid','hue','span','support'):
             np.testing.assert_array_equal(start[attr][order_a],actual.rows[attr][order_b])
-        max_error=max(max_error,float(np.max(np.abs(actual.rows['p'][order_b]-expected[order_a]))))
+        max_error=max(max_error,float(np.max(np.abs(actual.rows['p'][order_b]-expected[order_a]),initial=0.)))
         assert actual.tiles[0,0]==0 and actual.tiles[0,-1]==len(start)
         links+=int(linked.sum())
-    assert links==data.meta['edges'] and max_error<1.e-6
+    precision=max(1.e-6, float(np.spacing(np.float32(np.max(np.abs(data.meta['world_bounds']))))))
+    assert links==data.meta['edges'] and max_error<=precision
     return dict(acquisitions=data.meta['blocks'],observations=len(data.rows),links=links,
                 singleton_tracks=int(np.count_nonzero(data.rows['span']==1)),max_midpoint_error_mm=max_error)
 

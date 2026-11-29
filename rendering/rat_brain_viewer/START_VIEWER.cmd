@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title Rat Brain Microbubble Viewer
+title 3D Microbubble Viewer
 chcp 65001 >nul
 set "PATH=%~dp0runtime;%SystemRoot%\System32;%SystemRoot%"
 "%~dp0runtime\python.exe" -B -X utf8 "%~dp0app\launch.py" %*

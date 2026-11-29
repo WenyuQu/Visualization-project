@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 from numba import njit, prange
 
-from renderer import FRAMES, EXPOSURE, focal_weight, smooth, track_visibility, transform
+from renderer import EXPOSURE, focal_weight, smooth, track_visibility, transform
 from speed_colour import NO_SPEEDS, ramp_channel, speed_code
 
 # Pigments are fixed by the original trajectory hue. The same light illuminates
@@ -188,7 +188,7 @@ class BeadRenderer:
                        self.bounds,self.w,self.h,self.support,getattr(self.data,'single_acquisition',False),self.speeds)
 
     def samples(self,f,heads=None):
-        if not 1<=f<=FRAMES:return np.empty((0,8),'f4'),0
+        if not 1<=f<=len(self.data.tiles):return np.empty((0,8),'f4'),0
         if heads is not None:return self.project_frame(f,heads)
         if f not in self.projected:
             value=self.project_frame(f)
@@ -216,13 +216,13 @@ class BeadRenderer:
         length,decay=EXPOSURE['beads']
         if self.frame is None or not 0<=f-self.frame<=4:
             self.history.fill(0)
-            for k in range(max(1,f-length+1),min(FRAMES+1,f)):
+            for k in range(max(1,f-length+1),min(len(self.data.tiles)+1,f)):
                 deposit(self.history,self.samples(k)[0],decay**(f-1-k))
         else:
             for k in range(self.frame+1,f+1):
                 self.history*=np.float32(decay)
-                if 1<=k-1<=FRAMES:deposit(self.history,self.samples(k-1)[0],1.)
-                if 1<=k-length<=FRAMES:deposit(self.history,self.samples(k-length)[0],-decay**(length-1))
+                if 1<=k-1<=len(self.data.tiles):deposit(self.history,self.samples(k-1)[0],1.)
+                if 1<=k-length<=len(self.data.tiles):deposit(self.history,self.samples(k-length)[0],-decay**(length-1))
         self.frame=f
         # The dim vessel context is formed only by recent measured positions.
         # Its blur applies before painting the opaque heads at native resolution.

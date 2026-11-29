@@ -54,6 +54,8 @@ class Dataset:
         shape=self.meta['tile_shape'];self.tile=float(self.meta['tile_size'])
         self.centers=(np.indices(shape).reshape(3,-1).T+.5)*self.tile+self.meta['origin']
         lo,hi=np.array(self.meta['world_bounds'])
+        self.single_acquisition=self.meta["blocks"]==1
+        self.min_field=max(1.e-7, min(self.meta.get("grid",{}).get("spacing_xyz_mm",[.025]))*2)
         self.corners=np.where(np.indices((2,2,2)).reshape(3,-1).T,hi,lo)
         assert len(self.rows)==self.frames[-1]==self.meta['heads']
 
@@ -69,7 +71,7 @@ class Dataset:
         axes=np.stack([right,up,np.cross(right,up)])
         q=self.corners@axes.T
         low,high=q.min(0),q.max(0)
-        return Camera((low+high)/2@axes,axes,max(high[1]-low[1],(high[0]-low[0])/aspect)*1.065)
+        return Camera((low+high)/2@axes,axes,max(high[1]-low[1],(high[0]-low[0])/aspect,self.min_field)*1.065)
 
     def frustum(self, cam, w, h):
         half=cam.slab or float(np.max(np.abs((self.corners-cam.center)@cam.axes[2])))+.001
@@ -102,7 +104,7 @@ class Dataset:
 
     def focus_depth(self,cam,w,h,frame,x,y,support):
         """Depth of a repeated track group at the pointer, in camera coordinates."""
-        if support is None or not 1<=frame<=FRAMES:return None
+        if support is None or not 1<=frame<len(self.frames):return None
         ray=cam.center+((x-w/2)*cam.axes[0]-(y-h/2)*cam.axes[1])*cam.height/h
         radius=float(np.clip(.058*cam.height,.030,.105))
         region=Camera(ray,cam.axes,2*radius,cam.slab)
@@ -219,9 +221,16 @@ def deposit_colour(target,k,x,y,hue,amount,speed,fraction):
     else:splat(target,k,x,y,2,amount)
 
 
+@njit(inline='always')
+def shutter_samples(dx,dy,clear):
+    dist=math.hypot(dx,dy)
+    shutter=min(.20,2.0/max(.01,dist)) if clear else min(.58,6.25/max(.01,dist))
+    return shutter,1+int(shutter*dist)
+
+
 @njit(nogil=True,cache=True)
 def deposit_frame(target,rows,tiled,ranges,f,axes,center,bounds,detail,weight,clear,clean,table,speeds=NO_SPEEDS,measured_rows=None):
-    if f<1 or f>FRAMES:return 0
+    if f<1 or f>len(tiled):return 0
     h,w=target.shape[1:3]
     sx=w/(2*bounds[0]); sy=h/(2*bounds[1])
     count=0
@@ -254,9 +263,7 @@ def deposit_frame(target,rows,tiled,ranges,f,axes,center,bounds,detail,weight,cl
                 px,py,pz=transform(previous,axes,center)
                 if abs(px)<=bounds[0] and abs(py)<=bounds[1] and abs(pz)<=bounds[2]:
                     dx=(x-px)*sx;dy=(py-y)*sy
-                    dist=math.hypot(dx,dy)
-                    shutter=min(.20,2.0/max(.01,dist)) if clear else min(.58,6.25/max(.01,dist))
-                    steps=1+int(shutter*dist)
+                    shutter,steps=shutter_samples(dx,dy,clear)
                     if steps>1:
                         for s in range(steps):
                             t=s*shutter/(steps-1)
@@ -403,7 +410,7 @@ def grains(img,reach,rows,tiled,ranges,f,axes,center,bounds,detail,clear,clean,t
     shown=0
     for age in range(past,-1,-1):
         frame=f-age
-        if frame<1 or frame>FRAMES:continue
+        if frame<1 or frame>len(tiled):continue
         life=grain_life(age,detail,clear)
         points=head_rows if age==0 and head_rows is not None else rows
         offsets=head_offsets if age==0 and head_offsets is not None else tiled[frame-1]
@@ -469,7 +476,7 @@ def blur_widths(focal_pixels,look):
 
 
 class Renderer:
-    def __init__(self, data, lighting_backend="auto", adaptive_zoom=True, soft_backend="auto"):
+    def __init__(self, data, lighting_backend="auto", adaptive_zoom=True, soft_backend="auto", bead_backend="auto", layer_backend="auto"):
         self.data=data
         self.full_dataset=getattr(data,'full_dataset',data)
         self.key=None;self.frame=-1000;self.optical=None
@@ -477,6 +484,14 @@ class Renderer:
         self.support=None
         self.track_speeds=TrackSpeeds()
         self.beads=None
+        if bead_backend not in ('auto','gpu','warp','cpu'):raise ValueError('Unknown close-up backend')
+        self.bead_backend=bead_backend
+        self.gpu_beads=None
+        self.bead_error=None
+        if layer_backend not in ('auto','gpu','warp','cpu'):raise ValueError('Unknown layer backend')
+        self.layer_backend=layer_backend
+        self.layer_device=None
+        self.layer_error=None
         self.lighting=None;self.lighting_backend=lighting_backend;self.lighting_error=None
         if soft_backend not in ('auto','cpu','gpu'):raise ValueError('Unknown soft-light backend')
         self.soft_backend=soft_backend;self.soft_device=None;self.soft_error=None
@@ -488,7 +503,7 @@ class Renderer:
         if data is self.data:return
         self.data=data
         self.key=None;self.optical=None
-        for engine in (self.beads,self.lighting):
+        for engine in (self.beads,self.gpu_beads,self.lighting):
             if engine is not None:
                 engine.data=data
                 engine.key=None;engine.frame=None;engine.projected.clear()
@@ -505,6 +520,21 @@ class Renderer:
             from visibility import evidence
             self.support=evidence(self.full_dataset)
         self.device_label="CPU";self.device_kind="cpu"
+        if look=="beads" and self.bead_backend!='cpu' and self.bead_error is None:
+            try:
+                if self.gpu_beads is None:
+                    from bead_gpu import GpuBeadRenderer
+                    self.gpu_beads=GpuBeadRenderer(self.data,self.support,self.bead_backend)
+                self.gpu_beads.speeds=speeds
+                result=self.gpu_beads.draw(cam,frame,w,h,heads)
+                self.device_label=self.gpu_beads.device.label
+                self.device_kind=self.gpu_beads.device.backend
+                return result
+            except (OSError,RuntimeError) as error:
+                if self.bead_backend!='auto':raise
+                if self.gpu_beads is not None:self.gpu_beads.device.close()
+                self.gpu_beads=None
+                self.bead_error=str(error)
         if look=="studio" and self.lighting_error is None:
             try:
                 if self.lighting is None:
@@ -534,6 +564,26 @@ class Renderer:
         # At a brain-wide field of view the smallest branches occupy only a few pixels.
         down=2 if clear or cam.height>=4.3 else (3 if cam.height>=2.4 else 4)
         sh,sw=(h+down-1)//down,(w+down-1)//down
+        gain=(sw/(bounds[0]*2)/(320/2.18))**2*(.55+.45*detail)
+        if clear:gain*=1.4
+        if clean:gain*=1.30+.08*detail
+        focal_pixels=sw/(bounds[0]*2)/(320/2.18)
+        if look in ('clean','clear') and self.layer_backend!='cpu' and self.layer_error is None:
+            try:
+                if self.layer_device is None:
+                    from layer_gpu import LayerRenderer
+                    self.layer_device=LayerRenderer(self.layer_backend)
+                table=self.support if self.support is not None else self.no_support
+                result=self.layer_device.draw(self.data,cam,frame,w,h,look,bounds,ranges,detail,gain,
+                                              focal_pixels,(sh,sw),table,speeds,heads)
+                self.device_label=self.layer_device.label
+                self.device_kind=self.layer_device.backend
+                return result
+            except (OSError,RuntimeError) as error:
+                if self.layer_backend!='auto':raise
+                if self.layer_device is not None:self.layer_device.close()
+                self.layer_device=None
+                self.layer_error=str(error)
         key=(look,colour,w,h,cam.height,cam.slab,axes.tobytes(),center.tobytes())
         args=(self.data.rows,self.data.tiles,ranges)
         if key!=self.key or not 0<=frame-self.frame<=4:
@@ -557,10 +607,6 @@ class Renderer:
             deposit_frame(optical,*args,frame,axes,center,bounds,detail,-1.,*style,speeds)
             deposit_frame(optical,head_rows,heads.tiles,ranges,1,axes,center,bounds,detail,1.,
                           *style,speeds,self.data.rows)
-        gain=(sw/(bounds[0]*2)/(320/2.18))**2*(.55+.45*detail)
-        if clear:gain*=1.4
-        if clean:gain*=1.30+.08*detail
-        focal_pixels=sw/(bounds[0]*2)/(320/2.18)
         single_file=getattr(self.data,'single_acquisition',False)
         if look=='soft' and self.soft_backend!='cpu' and self.soft_error is None:
             try:

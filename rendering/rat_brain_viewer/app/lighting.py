@@ -7,7 +7,7 @@ import numpy as np
 from numba import njit
 
 from beads import BeadRenderer
-from renderer import EXPOSURE, FRAMES, HERE, ZOOM_START_MM, smooth
+from renderer import EXPOSURE, HERE, ZOOM_START_MM, smooth
 from speed_colour import shader_source
 
 
@@ -166,7 +166,7 @@ class LightingRenderer(BeadRenderer):
         if geometry:
             parts=[]
             def add(k,weight):
-                if not 1<=k<=FRAMES:return
+                if not 1<=k<=len(self.data.tiles):return
                 source=self.samples(k)[0]
                 if len(source):
                     part=source.copy()
@@ -194,7 +194,7 @@ class LightingRenderer(BeadRenderer):
             else:
                 retain=0.
                 if fraction>0:add(f-whole-1,fraction*decay**whole)
-                for j in range(max(1,f-whole),min(FRAMES+1,f)):
+                for j in range(max(1,f-whole),min(len(self.data.tiles)+1,f)):
                     add(j,decay**(f-j-1))
             parts.append(current[np.argsort(current[:,2],kind='stable')])
             points=np.concatenate(parts)

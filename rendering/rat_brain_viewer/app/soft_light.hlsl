@@ -3,8 +3,15 @@
 cbuffer View : register(b0) {
     uint W,H,NX,NY;
     float detail,gain;
-    uint tilesX,speedColour;
+    uint tilesX,modeFlags;
 };
+// Bit 0 selects trajectory speed. Bits 1 and 2 select Crisp and Vessel focus.
+#define speedColour (modeFlags & 1u)
+#define clearLook (modeFlags & 6u)
+#define focusLook (modeFlags & 4u)
+#ifdef GPU_EXPOSURE
+RWStructuredBuffer<uint> exposure : register(u6);
+#endif
 struct Grain { float4 shape; float4 pigment; };
 StructuredBuffer<float3> optical : register(t0);
 StructuredBuffer<float> weights : register(t1); // radius, then centre and positive half-kernel
@@ -25,7 +32,12 @@ void Prepare(uint3 p:SV_DispatchThreadID) {
     if (p.x>=NX || p.y>=NY) return;
     uint cells=NX*NY, index=p.y*NX+p.x; float3 sum=0;
     [unroll] for(uint k=0;k<7;k++) {
+#ifdef GPU_EXPOSURE
+        uint i=3*(k*cells+index);
+        float3 val=asfloat(uint3(exposure[i],exposure[i+1],exposure[i+2]))*gain;
+#else
         float3 val=max(0,optical[k*cells+index])*gain;
+#endif
         raw[k*cells+index]=val;sum+=val;
     }
     raw[7*cells+index]=sum;
@@ -88,12 +100,17 @@ void Material(uint3 p:SV_DispatchThreadID) {
     uint above=idx-(p.y>0?NX:0),below=idx+(p.y+1<NY?NX:0);
     float3 fog=1-exp(-float3(35,45,35)*blurred[14*cells+idx]);
     float2 uv=2*(p.xy+.5)/float2(NX,NY)-1;
-    float3 rgb=(float3(12,9,27)+detail*float3(21,8,37)+(.48+.52*detail)*
-       (fog.x*float3(102,34,84)+fog.y*float3(40,46,125)+fog.z*float3(63,27,73)))*(1-.12*dot(uv,uv));
+    float vignette=1-.12*dot(uv,uv);
+    float ambience=clearLook ? .055+.075*detail : .48+.52*detail;
+    float3 background=focusLook ? float3(9,10,21)+detail*float3(10,4,13)
+                                : float3(12,9,27)+detail*float3(21,8,37);
+    float3 haze=focusLook ? float3(5*fog.x+3*fog.z,3*fog.y,6*fog.y+5*fog.z)
+                          : ambience*(fog.x*float3(102,34,84)+fog.y*float3(40,46,125)+fog.z*float3(63,27,73));
+    float3 rgb=(background+haze)*vignette;
     if (speedColour) {
         float3 moments=blurred[14*cells+idx];
         float amount=1-exp(-35*dot(moments,float3(1,1,1)));
-        rgb=(float3(12,9,27)+detail*float3(21,8,37)+(.48+.52*detail)*.42*pooledSpeed(moments)*amount)*(1-.12*dot(uv,uv));
+        rgb=(background+(focusLook?.03:.42*ambience)*pooledSpeed(moments)*amount)*vignette;
     }
     float3 channelWeight=channelWeights();
     float trans[7];
@@ -101,14 +118,23 @@ void Material(uint3 p:SV_DispatchThreadID) {
         uint finePlane=k*cells, broadPlane=(k+7)*cells;
         float3 m=blurred[broadPlane+idx]*channelWeight;
         float mass=dot(m,float3(1,1,1)), fm=dot(blurred[finePlane+idx],channelWeight);
-        float2 lens=palette[15+k].xy;
-        float alpha=(1-exp(-29*(.66*mass+.34*fm)))*(.72+.27*lens.x);
+        float3 planeLens=palette[15+k];
+        float2 lens=float2(planeLens.x,clearLook ? planeLens.z : planeLens.y);
+        float broadWeight=clearLook ? .44 : .66;
+        float alpha=(1-exp(-29*(broadWeight*mass+(1-broadWeight)*fm)))*(.72+.27*lens.x);
+        if (focusLook) {
+            float density=26*(.49*mass+.51*fm);
+            alpha=(1-exp(-density))*(.14+.86*density/(density+.22))*(.71+.29*lens.x);
+        }
         trans[k]=1-alpha;
         if (alpha<.0001) continue;
         float ridge=tanh(85*gradient(broadPlane,left,right,above,below)/(1+31*mass));
         float bumps=tanh(29*gradient(finePlane,left,right,above,below)/(1+24*fm));
         float contrast=clamp((fm-mass)/(mass+.014),-.8,1.6);
         float shade=clamp(.45+.30*ridge+.20*(1-exp(-18*mass))+lens.x*(.15*contrast+.27*bumps),.05,1.);
+        if (focusLook)
+            shade=clamp(.58+.23*ridge+.13*(1-exp(-18*mass))+lens.x*(.12*contrast+.21*bumps),.10,1.);
+        if (clearLook) m=.40*m+.60*blurred[finePlane+idx]*channelWeight;
         float3 value;
         if (speedColour) {
             float3 pigment=pooledSpeed(m);
@@ -154,7 +180,12 @@ void Composite(uint3 p:SV_DispatchThreadID) {
         if(tag&32) alpha*=.67+.33*nz;
         float3 value=lerp(lerp(palette[9+hue],palette[12+hue],shade),palette[6+hue],.32*blur);
         if (speedColour) {
+#ifdef GPU_EXPOSURE
+            float fraction=2*frac(grain.pigment.y);
+            float3 pigment=fraction>1 ? unknownRGB : speedRamp(fraction);
+#else
             float3 pigment=speedDye(tag>>6);
+#endif
             value=lerp(pigment*(.47+.69*shade),pigment*.84+float3(8,8,13),.32*blur);
         }
         rgb=lerp(rgb,value,alpha);

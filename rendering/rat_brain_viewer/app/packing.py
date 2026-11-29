@@ -9,7 +9,7 @@ TILE = 1.0
 
 
 @njit
-def store_block(out, cursors, xyz, offset, frames, hue, support, block_number):
+def store_block(out, cursors, xyz, offset, frames, hue, support, block_number, uid_start=-1):
     for cell in range(len(offset)-1):
         previous = -1
         n = offset[cell+1]-offset[cell]
@@ -19,7 +19,7 @@ def store_block(out, cursors, xyz, offset, frames, hue, support, block_number):
             cursors[f] += 1
             for axis in range(3):
                 out[j]['p'][axis] = xyz[i,axis]
-            out[j]['uid'] = block_number*100000+cell+1
+            out[j]['uid'] = (block_number*100000 if uid_start<0 else uid_start)+cell+1
             out[j]['prev'] = previous
             out[j]['span'] = n
             out[j]['hue'] = hue[cell]
@@ -56,19 +56,19 @@ def track_hues(xyz, starts, lengths, view):
     return hue, np.bincount(hue[cell[inside]],minlength=3), int(seen.sum())
 
 
-def tile_points(out, offsets, staged):
+def tile_points(out, offsets, staged, tile=TILE):
     bounds=np.array([out['p'].min(0),out['p'].max(0)])
-    origin=np.floor(bounds[0]/TILE)*TILE
-    dims=np.floor((bounds[1]-origin)/TILE).astype(int)+1
+    origin=np.floor(bounds[0]/tile)*tile
+    dims=np.floor((bounds[1]-origin)/tile).astype(int)+1
     tiles=int(np.prod(dims))
-    edges=np.empty((400,tiles+1),dtype='<i4')
+    edges=np.empty((len(offsets)-1,tiles+1),dtype='<i4')
     inverse=np.empty(len(out),dtype='<i4')
-    dest=np.lib.format.open_memmap(staged,mode='w+',dtype=POINT,shape=(len(out),))
+    dest=np.lib.format.open_memmap(staged,mode='w+',dtype=out.dtype,shape=(len(out),))
     links=0
-    for f in range(400):
+    for f in range(len(offsets)-1):
         lo,hi=offsets[f:f+2]
         source=out[lo:hi]
-        ijk=np.floor((source['p']-origin)/TILE).astype(int)
+        ijk=np.floor((source['p']-origin)/tile).astype(int)
         key=np.ravel_multi_index(ijk.T,tuple(dims))
         order=np.argsort(key,kind='stable')
         edges[f]=lo+np.r_[0,np.cumsum(np.bincount(key,minlength=tiles))]

@@ -38,38 +38,20 @@ def configured_folder():
     return DEFAULT
 
 
-def choose_folder(spec, given):
-    from prepare_local import data_folder,write_json
-    if given:return data_folder(given,spec)
-    suggested=configured_folder()
-    for path in dict.fromkeys((suggested,DEFAULT)):
-        try:return data_folder(path,spec)
-        except ValueError as error:print(error,flush=True)
-    from PyQt5.QtWidgets import QFileDialog,QMessageBox
-    from viewer import application
-    from PyQt5.QtWidgets import QApplication
-    app=QApplication.instance() or application()
-    start=next((p for p in (suggested,suggested.parent,ROOT/'data',ROOT) if p.is_dir()),ROOT)
-    while True:
-        selected=QFileDialog.getExistingDirectory(
-            None,'Select the rat brain data folder (rat_brain_250225 or SL_link_vmax150)',str(start),
-            QFileDialog.ShowDirsOnly | QFileDialog.DontUseNativeDialog)
-        if not selected:return None
-        try:
-            folder=data_folder(Path(selected),spec)
-            SETTING.parent.mkdir(parents=True,exist_ok=True)
-            saved=folder.relative_to(ROOT) if STATE_ROOT==ROOT and folder.is_relative_to(ROOT) else folder
-            write_json(SETTING,{'folder':str(saved)})
-            return folder
-        except ValueError as error:
-            start=Path(selected);QMessageBox.warning(None,'Check the rat brain data folder',str(error))
-
-
 def main():
+    from tempfile import NamedTemporaryFile
     parser=argparse.ArgumentParser()
-    parser.add_argument('--data',type=Path,help='Folder containing SL_link_*.mat, or its rat_brain_250225 parent.')
+    sources=parser.add_mutually_exclusive_group()
+    sources.add_argument('--data',type=Path,help='Folder of MAT files, or a single MAT.')
+    sources.add_argument('--files',type=Path,nargs='+',help='MAT files in playback order.')
+    parser.add_argument('--select-files',action='store_true',help='Open the MAT selection dialog at startup.')
+    parser.add_argument('--unit-um',nargs='+',type=float,help='Centroid spacing in µm: one value or XYZ.')
+    parser.add_argument('--frame-ms',type=float,help='Frame or timestamp playback interval in ms.')
+    parser.add_argument('--override-calibration',action='store_true',help='Override calibration even when the source supplies it.')
+    parser.add_argument('--closeup-overlay',action='store_true',help='Open the current selection in front view with frame overlay, flow direction and Microbubble close-up.')
+    parser.add_argument('--look',choices=['studio','beads','clean','clear','soft'],help='Initial rendering style (clean: Vessel focus, clear: Crisp).')
     parser.add_argument('--prepare-only',action='store_true')
-    parser.add_argument('--check-data',action='store_true',help='Check filenames and sizes, without building.')
+    parser.add_argument('--check-data',action='store_true')
     parser.add_argument('--ready-file',type=Path,help=argparse.SUPPRESS)
     options=parser.parse_args()
     os.environ['OPENBLAS_NUM_THREADS']='1'
@@ -77,31 +59,104 @@ def main():
     plugins=ROOT/'runtime'/'packages'/'PyQt5'/'Qt5'/'plugins'
     os.environ['QT_PLUGIN_PATH']=str(plugins)
     os.environ['QT_QPA_PLATFORM_PLUGIN_PATH']=str(plugins/'platforms')
-    from prepare_local import data_folder,prepare,ready
+    from selection import files_in,prepare_selection,scene_ready,source_paths
     spec=json.loads((APP/'dataset_spec.json').read_text('utf-8'))
-    if options.check_data:
-        folder=data_folder(options.data or configured_folder(),spec)
-        print(f'Verified the names and sizes of {len(spec["files"])} source files in {folder}.',flush=True)
-        return 0
-    app=None
-    if not options.prepare_only:
-        from viewer import application
-        app=application()
-    if STATE_ROOT!=ROOT:
-        print(f'Local cache folder: {CACHE}',flush=True)
-    if not ready(CACHE,spec):
-        legacy=ROOT/'cache'/'rat_brain_250225'
-        if STATE_ROOT!=ROOT and (legacy/'scene.json').is_file():
-            from prepare_local import import_existing_cache
-            import_existing_cache(legacy,CACHE,spec)
-        if not ready(CACHE,spec):
-            folder=choose_folder(spec,options.data)
-            if folder is None:return 0
-            prepare(folder,spec,CACHE)
-    if options.prepare_only:return 0
-    from viewer import Window
-    view=Window(receipt=options.ready_file,look='soft',colour='speed',scene_dir=CACHE)
-    view.show()
+    setting=STATE_ROOT/'mat_selection.json'
+    try: state=json.loads(setting.read_text('utf-8'))
+    except (OSError,ValueError): state={}
+    cache_root=STATE_ROOT/'cache'/'selections'
+    explicit=bool(options.data or options.files)
+    if explicit:
+        paths=source_paths(options.files or files_in(options.data))
+        state=dict(files=list(map(str,paths)),folder=str(paths[0].parent))
+    elif not state:
+        suggested=configured_folder()
+        if suggested.is_dir():
+            try:state['files']=list(map(str,files_in(suggested)));state['folder']=str(suggested)
+            except ValueError: pass
+    if options.unit_um is not None:state['space']=options.unit_um;state.pop('key',None)
+    if options.frame_ms is not None:state['interval']=options.frame_ms;state.pop('key',None)
+    if options.override_calibration:state['override']=True;state.pop('key',None)
+
+    def remember(value,cache):
+        paths=source_paths(value['files'])
+        value=dict(value,key=cache.name,stamps=[[p.stat().st_size,p.stat().st_mtime_ns] for p in paths])
+        setting.parent.mkdir(parents=True,exist_ok=True)
+        with NamedTemporaryFile(dir=setting.parent,mode='w',encoding='utf-8',delete=False) as tmp:
+            json.dump(value,tmp,ensure_ascii=False)
+        Path(tmp.name).replace(setting)
+        return value
+
+    def build(value,status):
+        return prepare_selection(value['files'],cache_root,spec,value.get('space'),value.get('interval'),
+                                 value.get('override',False),report=status)
+    def reusable(value):
+        key=value.get('key','')
+        if len(key)!=64 or any(c not in '0123456789abcdef' for c in key):return None
+        try: stamps=[[p.stat().st_size,p.stat().st_mtime_ns] for p in source_paths(value['files'])]
+        except (KeyError,ValueError,OSError):return None
+        cache=cache_root/key
+        return cache if stamps==value.get('stamps') and scene_ready(cache,key) else None
+    if options.check_data or options.prepare_only:
+        if not state.get('files'):parser.error('Pass --files or --data to specify your MAT input.')
+        if options.check_data:
+            from mat_input import describe
+            from prepare_local import digest
+            known={f['sha256']:f for f in spec['files']}
+            for p in source_paths(state['files']):
+                fmt=describe(p,known.get(digest(p)))
+                print(f'{p.name}: {fmt.kind}; spatial calibration={fmt.spacing or "physical mm or user entry"}; interval={fmt.dt} ms',flush=True)
+            if not options.prepare_only:return 0
+        cache=build(state,lambda msg:print(msg,flush=True))
+        remember(state,cache);print(f'Prepared scene: {cache}',flush=True);return 0
+
+    from PyQt5 import QtWidgets as Q
+    from viewer import application,Window
+    from mat_dialog import MatSelection,prepare_with_progress
+    app=application()
+    view=None
+    def new_window(cache,parent=None):
+        closeup=options.closeup_overlay
+        look=parent.look if parent else (options.look or ('beads' if closeup else 'soft'))
+        colour=parent.colour if parent else ('direction' if closeup else 'speed')
+        ordered=parent.ordered if parent else not closeup
+        mode=parent.mode if parent else ('front' if closeup else None)
+        return Window(receipt=options.ready_file,look=look,colour=colour,scene_dir=cache,
+                      ordered=ordered,rate=parent.rate if parent else .10,on_choose=select,view_mode=mode)
+
+    def select(parent=None,prompt=True):
+        nonlocal view,state
+        current=dict(state)
+        was_playing=bool(parent and parent.playing)
+        if was_playing:parent.set_playing(False)
+        while True:
+            if prompt:
+                dialog=MatSelection(current,parent)
+                if dialog.exec_()!=Q.QDialog.Accepted:break
+                current=dialog.result_state
+            try:
+                cache=None if prompt else reusable(current)
+                if cache is None:cache=prepare_with_progress(parent,lambda status:build(current,status))
+                if cache is None:break
+                next_view=new_window(cache,parent)
+                state=remember(current,cache)
+                if parent:next_view.setGeometry(parent.geometry())
+                next_view.show();view=next_view
+                if parent:parent.close()
+                return True
+            except (OSError,ValueError,KeyError,TypeError,RuntimeError) as e:
+                Q.QMessageBox.warning(parent,'Check selected files',str(e))
+                prompt=True
+        if was_playing:parent.set_playing(True)
+        return False
+    # A verified legacy cache remains usable offline. Explicit selections always rebuild from their own inputs.
+    if not state.get('files') and not options.select_files and (CACHE/'scene.json').is_file():
+        from prepare_local import ready
+        if ready(CACHE,spec):
+            view=new_window(CACHE)
+            view.show()
+    if view is None:
+        if not select(prompt=options.select_files or not (explicit or state.get('key'))):return 0
     return app.exec_()
 
 
