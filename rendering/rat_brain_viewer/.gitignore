@@ -3,6 +3,7 @@
 !/README.md
 !/README.txt
 !/START_VIEWER.cmd
+!/START_CLOSEUP.cmd
 !/build_windows.py
 !/requirements-win-py314.txt
 !/app/
@@ -12,3 +13,8 @@
 !/app/*.h
 !/app/*.hlsl
 !/app/dataset_spec.json
+!/tests/
+/tests/*
+!/tests/test_selection.py
+!/tests/test_bead_gpu.py
+!/tests/test_layer_gpu.py

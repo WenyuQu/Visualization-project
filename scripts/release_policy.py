@@ -19,7 +19,8 @@ DENIED_SUFFIXES={".pyc",".pyo",".npz",".npy",".mat",".zip",".mp4",".h5",".hdf5",
 
 
 RAT_BRAIN_DIR = Path("rendering/rat_brain_viewer")
-RAT_BRAIN_ENTRIES = {".gitignore", "README.md", "START_VIEWER.cmd", "README.txt", "build_windows.py", "requirements-win-py314.txt"}
+RAT_BRAIN_ENTRIES = {".gitignore", "README.md", "START_VIEWER.cmd", "START_CLOSEUP.cmd", "README.txt", "build_windows.py", "requirements-win-py314.txt"}
+RAT_BRAIN_TESTS = {"test_selection.py", "test_bead_gpu.py", "test_layer_gpu.py"}
 RAT_BRAIN_SOURCE_SUFFIXES = {".py", ".cpp", ".h", ".hlsl"}
 
 
@@ -33,6 +34,8 @@ def candidate(relative:str)->bool:
         )
     if p.parent == RAT_BRAIN_DIR:
         return p.name in RAT_BRAIN_ENTRIES
+    if p.parent == RAT_BRAIN_DIR / "tests":
+        return p.name in RAT_BRAIN_TESTS
     if p.parent == RAT_BRAIN_DIR / "app":
         return p.name == "dataset_spec.json" or p.suffix in RAT_BRAIN_SOURCE_SUFFIXES
     if relative in ROOT_FILES:return True
@@ -48,4 +51,5 @@ def candidates(root:Path)->list[Path]:
     viewer = root / RAT_BRAIN_DIR
     paths.extend(viewer / name for name in RAT_BRAIN_ENTRIES if (viewer / name).is_file())
     paths.extend(p for p in (viewer / "app").glob("*") if p.is_file() and candidate(p.relative_to(root).as_posix()))
+    paths.extend(viewer / "tests" / name for name in RAT_BRAIN_TESTS if (viewer / "tests" / name).is_file())
     return sorted(set(paths))

@@ -45,6 +45,11 @@ class TrackSpeeds:
         block=getattr(data,'file_number',0)
         root=getattr(data,'full_dataset',data)
         if root is not self.root:
+            if 'speeds' in root.meta:
+                self.values=np.load(root.folder/root.meta['speeds']['file'],mmap_mode='r')
+                self.root=root
+                self.loaded={0}
+                return self.values
             self.values=np.full((data.meta['blocks']+1)*100000,np.nan,np.float32)
             self.loaded.clear()
             self.root=root

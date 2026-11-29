@@ -20,8 +20,8 @@ EMBED_NAME = f"python-{PYTHON_VERSION}-embed-amd64.zip"
 EMBED_URL = f"https://www.python.org/ftp/python/{PYTHON_VERSION}/{EMBED_NAME}"
 EMBED_SHA256 = "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
 WHEEL_LOCK = ROOT / "requirements-win-py314.txt"
-ARCHIVE_ROOT = "RatBrainViewer_Windows_x64"
-NATIVE_MODULES = ("raw_reader", "particle_d3d11", "soft_d3d11")
+ARCHIVE_ROOT = "MicrobubbleViewer_Windows_x64"
+NATIVE_MODULES = ("raw_reader", "particle_d3d11", "soft_d3d11", "bead_d3d11", "layer_d3d11")
 QT_MODULES = {"__init__.py", "QtCore.pyd", "QtGui.pyd", "QtWidgets.pyd", "QtTest.pyd"}
 QT_DLLS = {"Qt5Core.dll", "Qt5Gui.dll", "Qt5Widgets.dll", "Qt5Test.dll",
            "libEGL.dll", "libGLESv2.dll", "opengl32sw.dll", "d3dcompiler_47.dll"}
@@ -123,9 +123,8 @@ def copy_program(stage):
         if source.is_file() and (source.suffix in {".py", ".cpp", ".h", ".hlsl"}
                                  or source.name == "dataset_spec.json"):
             shutil.copyfile(source, app / source.name)
-    for name in ("START_VIEWER.cmd", "README.md", "README.txt"):
+    for name in ("START_VIEWER.cmd", "START_CLOSEUP.cmd", "README.md", "README.txt"):
         shutil.copyfile(ROOT / name, stage / name)
-    (stage / "data" / "rat_brain_250225" / "SL_link_vmax150").mkdir(parents=True)
 
 
 def archive_program(stage, output):
@@ -134,13 +133,12 @@ def archive_program(stage, output):
     with TemporaryDirectory(prefix="rat-brain-zip-", dir=output.parent) as temp:
         partial = Path(temp) / output.name
         with ZipFile(partial, "x", ZIP_DEFLATED, compresslevel=5) as archive:
-            for name in ("app", "runtime", "README.md", "README.txt", "START_VIEWER.cmd"):
+            for name in ("app", "runtime", "README.md", "README.txt", "START_VIEWER.cmd", "START_CLOSEUP.cmd"):
                 source = stage / name
                 files = sorted(source.rglob("*")) if source.is_dir() else [source]
                 for file in files:
                     if file.is_file() and "__pycache__" not in file.parts:
                         archive.write(file, Path(ARCHIVE_ROOT) / file.relative_to(stage))
-            archive.writestr(ARCHIVE_ROOT + "/data/rat_brain_250225/SL_link_vmax150/", b"")
         partial.rename(output)
 
 
