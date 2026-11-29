@@ -333,6 +333,11 @@ class Window(Q.QMainWindow):
         self.slab.setChecked(bool(self.camera.slab))
         self.slab.setToolTip(f'Show positions within {self.slab_depth:.3g} mm on either side of the focus.')
         self.slab.clicked.connect(self.toggle_slab);side.addWidget(self.slab)
+        from render_orbit import export_orbit
+        movie = Q.QPushButton('Export orbit video…')
+        movie.setToolTip('7 s orbit, 7 s zoom, 1 s still. Click a bubble to choose the close-up target.')
+        movie.clicked.connect(lambda: export_orbit(self))
+        side.addWidget(movie)
         side.addStretch();side.addWidget(label('Bubbles in view','section'))
         self.heads=label('…','readout');side.addWidget(self.heads)
         self.heads.setToolTip('Counts visible track positions at the displayed time, including dim bubbles. Timestamped tracks may be sampled on a display clock.')
