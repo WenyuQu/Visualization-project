@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ULMvis · Ultrasound vessel explorer</title>
+<style>
+* { box-sizing: border-box }
+:root { color-scheme: light; font: 100%/1.55 "Inter","Segoe UI",sans-serif; color:#182b32; background:#f6f8f7 }
+body { margin:0 }
+.wrap { width:min(1200px,90%); margin:auto }
+header,.brand,nav,figcaption { display:flex; align-items:center }
+header { justify-content:space-between; padding:22px 0; border-bottom:1px solid #c9d2cf }
+.brand { gap:.65rem; font-size:1.6rem; font-weight:750; letter-spacing:-.07em }
+.symbol { width:30px; height:30px; border-radius:50%; background:repeating-radial-gradient(ellipse at 20% 90%,#164946 0 3px,transparent 4px 6px); transform:rotate(-20deg) }
+nav { gap:1.5rem }
+a { color:inherit; text-underline-offset:4px }
+.hero { display:grid; grid-template-columns:1fr 1.05fr; gap:5%; align-items:center; padding:clamp(44px,7vw,94px) 0 }
+.label { color:#376661; font-weight:650; font-size:.92rem }
+h1 { font-size:clamp(3.1rem,5.6vw,5.5rem); line-height:1.01; letter-spacing:-.065em; margin:18px 0 25px }
+.lead { color:#43585e; font-size:1.17rem; max-width:40ch }
+.button { display:inline-block; background:#174f49; color:white; border-radius:6px; padding:12px 22px; font-weight:600; text-decoration:none; margin-top:12px }
+a:focus-visible { outline:3px solid #b46410; outline-offset:4px }
+figure { margin:0; background:#11161f; border-radius:14px; overflow:hidden; color:#fff }
+.crop { aspect-ratio:1.45; overflow:hidden; position:relative }
+.crop img { width:100%; height:100%; object-fit:cover; object-position:center }
+figcaption { padding:13px 18px; border-top:1px solid #38424a; justify-content:space-between; gap:.5rem; color:#e4ece9; font-size:.9rem }
+section { scroll-margin-top:24px }
+.guide { padding:32px 0 55px; border-top:1px solid #c9d2cf }
+h2 { font-size:clamp(1.8rem,3vw,2.5rem); line-height:1.1; letter-spacing:-.045em; margin:0 0 24px }
+.columns { display:grid; grid-template-columns:repeat(3,1fr); gap:3% }
+h3 { margin:0 0 5px; font-size:1.1rem }
+.columns p { margin:0; max-width:37ch; color:#43585e }
+@media(max-width:740px){.hero,.columns{grid-template-columns:1fr; gap:25px} nav{gap:.75rem} header{padding:15px 0} .hero{padding:36px 0} }
+</style>
+<body><div class="wrap">
+<header><span class="brand"><span class="symbol" aria-hidden="true"></span>ULMvis</span><nav aria-label="Main navigation"><a href="#example">Example</a><a href="#guide">Quick guide</a></nav></header>
+<main>
+<section class="hero" aria-labelledby="headline">
+<div><span class="label">Ultrasound localization microscopy</span>
+<h1 id="headline">Explore blood vessels in 3D.</h1>
+<p class="lead">ULMvis helps ultrasound researchers see how the paths of tiny bubbles trace a vessel. Open a set of tracks and inspect the vessel surface they reveal.</p>
+<a class="button" href="#guide">Explore the workflow</a></div>
+<figure id="example"><div class="crop"><img src="assets/track-overview.png" alt="Blue, violet and amber points trace branching vessels in a simulated animation frame."></div><figcaption><span>Microbubble tracks</span><span>Simulation preview</span></figcaption></figure>
+</section>
+<section class="guide" id="guide"><h2>From tracks to a vessel surface</h2>
+<div class="columns"><div><h3>Load your tracks</h3><p>Select the folder containing your MAT files to bring the recorded bubble positions into the viewer.</p></div>
+<div><h3>Compare the layers</h3><p>Show the sampled tracks and adjust the surface opacity to see where the paths sit inside the reconstruction.</p></div>
+<div><h3>Choose a view</h3><p>Switch between 3D and the XY, XZ or YZ view, then save the image you want to share.</p></div></div>
+</section></main></div></body></html>
