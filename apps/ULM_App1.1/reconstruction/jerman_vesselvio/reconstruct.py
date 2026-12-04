@@ -1,7 +1,8 @@
 """Run Wenyu's Jerman + VesselVio native-lumen reconstruction from new trajectories."""
 import argparse
 from contextlib import contextmanager
-import hashlib
+from collections import Counter
+from time import perf_counter
 import json
 from pathlib import Path
 import sys
@@ -11,23 +12,18 @@ import numpy as np
 from numba import config, set_num_threads
 from scipy import ndimage
 
-from core import enhance
-from core.inputs import batch_arrays, batches, iter_tracks, open_source, source_names
+from core import enhance, reuse
+from core.acquisitions import default_readers, observations, prepare
+from core.inputs import source_names
 from core.votes import STEP, votes
 
 
-def scan_bounds(source, names, args):
-    lower, upper = np.full(3, np.inf), np.full(3, -np.inf)
-    for name in names:
-        with open_source(source, name) as file:
-            for batch in batches(iter_tracks(file, name, args.sl_unit_um, args.sl_frame_ms)):
-                xyz, time, _ = batch_arrays(batch)
-                good = np.isfinite(time) & np.isfinite(xyz).all(axis=1)
-                if np.any(good):
-                    lower = np.minimum(lower, xyz[good].min(axis=0))
-                    upper = np.maximum(upper, xyz[good].max(axis=0))
-    if not np.isfinite(lower).all():
+def grid_for(acquisitions):
+    bounds = [item.bounds for item in acquisitions if item.bounds is not None]
+    if not bounds:
         raise ValueError("The input contains no finite positions with timestamps.")
+    lower = np.min([box[0] for box in bounds], axis=0)
+    upper = np.max([box[1] for box in bounds], axis=0)
     origin = (np.floor(lower / STEP).astype(np.int64) - 17) * STEP
     shape = np.ceil((upper - origin)/STEP).astype(np.int64) + 18
     return origin, shape
@@ -45,48 +41,34 @@ def output_grid(path, dtype, shape):
         volume._mmap.close()
 
 
-def write_votes(source, names, total, supports, origin, shape, args):
+def write_votes(acquisitions, total, supports, origin, shape):
     last = np.zeros(total.size, dtype=supports.dtype)
     summed, support = total.ravel(), supports.ravel()
-    records = []
-    for block, name in enumerate(names, 1):
-        number = rows = finite = 0
-        with open_source(source, name) as file:
-            digest = hashlib.file_digest(file, "sha256").hexdigest()
-            file.seek(0)
-            calibration = {}
-            tracks = iter_tracks(file, name, args.sl_unit_um, args.sl_frame_ms, calibration_info=calibration)
-            for group in batches(tracks):
-                xyz, times, ids = batch_arrays(group)
-                good = np.isfinite(times) & np.isfinite(xyz).all(axis=1)
-                number += len(group)
-                rows += len(xyz)
-                finite += int(good.sum())
-                if not np.any(good):
-                    continue
-                where = xyz[good]
-                if np.any(where.min(0) < origin) or np.any(where.max(0) >= origin + shape * STEP):
-                    raise ValueError(f"Coordinates in {name} extend outside the requested grid.")
-                # Four reference-frame units of 2.5 ms give a 10 ms continuity gate.
-                vox, counts = votes(xyz, times/2.5, ids, origin, shape)
-                current = summed[vox]
-                if np.any(counts > np.iinfo(np.uint32).max - current):
-                    raise OverflowError("More than 2^32-1 independent votes in a voxel.")
-                summed[vox] = current + counts.astype(np.uint32)
-                new = vox[last[vox] != block]
-                support[new] += 1
-                last[new] = block
-        records.append(dict(file=name, sha256=digest, tracks=number, rows=rows, finite_rows=finite,
-                            calibration=calibration))
-        print(f"Acquisition {block}/{len(names)}: {number} tracks", flush=True)
-    if not any(r["finite_rows"] for r in records):
-        raise ValueError("The input contains no finite positions with timestamps.")
-    return records
+    for block, item in enumerate(acquisitions, 1):
+        for xyz, times, ids in observations(item):
+            good = np.isfinite(times) & np.isfinite(xyz).all(axis=1)
+            if not np.any(good):
+                continue
+            where = xyz[good]
+            if np.any(where.min(0) < origin) or np.any(where.max(0) >= origin + shape * STEP):
+                raise ValueError(f"Coordinates in {item.record['file']} extend outside the requested grid.")
+            # Keep gaps in the original trajectory. Filtering rows before rasterisation
+            # would connect observations across non-finite samples.
+            vox, counts = votes(xyz, times/2.5, ids, origin, shape)
+            current = summed[vox]
+            if np.any(counts > np.iinfo(np.uint32).max - current):
+                raise OverflowError("More than 2^32-1 independent votes in a voxel.")
+            summed[vox] = current + counts.astype(np.uint32)
+            new = vox[last[vox] != block]
+            support[new] += 1
+            last[new] = block
+        print(f"Acquisition {block}/{len(acquisitions)}: {item.record['tracks']} tracks", flush=True)
 
 
 def segment(votes_volume, out, score, mask):
     _, clip = enhance.input_histogram(votes_volume)
     maxima, peak = enhance.enhance(votes_volume, score, out, clip, sqrt_density=True)
+    print("Segmenting vessels", flush=True)
     labels, n = ndimage.label(score >= 0.10, structure=np.ones((3, 3, 3), dtype=np.uint8))
     counts = np.zeros(n + 1, dtype=np.int64)
     for slab in np.array_split(labels, max(1, len(labels)//12)):
@@ -110,20 +92,49 @@ def run(args, out):
 
     source = args.input.resolve()
     names = source_names(source)
+    started = perf_counter()
+    workers = min(len(names), args.readers or default_readers(source, names))
+    cache = args.track_cache or out.parent / "decoded"
+    acquisitions = prepare(source, names, args.sl_unit_um, args.sl_frame_ms,
+                           cache, args.reuse_cache, workers, getattr(args, "playback_cache", None))
+    records = [item.record for item in acquisitions]
+    if not any(record["finite_rows"] for record in records):
+        raise ValueError("The input contains no finite positions with timestamps.")
     if args.origin_mm is None:
-        origin, shape = scan_bounds(source, names, args)
+        origin, shape = grid_for(acquisitions)
     else:
         origin, shape = np.asarray(args.origin_mm, dtype=float), np.asarray(args.shape, dtype=np.int64)
+    key = reuse.signature(records, origin, shape, args.sl_unit_um, args.sl_frame_ms)
+    restored = reuse.restore(getattr(args, "reuse_output", ()), out, key)
+    if restored:
+        report, source_dir, hashes = restored
+        print("Reused verified vessel reconstruction", flush=True)
+        report.update(input_files=records, readers=workers, filter_threads=args.threads,
+                      decoded_by=dict(Counter(item.reader for item in acquisitions)),
+                      timings_s=dict(prepare_and_restore=perf_counter()-started),
+                      reused_from=str(source_dir))
+        report["verification"] = dict(key=key, files=hashes, checksum=reuse.fingerprint([key, hashes, report]))
+        (out/"run.json").write_text(json.dumps(report, indent=2, allow_nan=False)+"\n", encoding="utf-8")
+        return
     print(f"20 um grid, XYZ dimensions {shape.tolist()}", flush=True)
+    prepared = perf_counter()
     with output_grid(out/"vessel_mask.npy", np.uint8, shape) as mask:
         with output_grid(out/"track_votes.npy", np.uint32, shape) as votes_volume:
             with output_grid(out/"file_support.npy", np.min_scalar_type(len(names)), shape) as supports:
-                records = write_votes(source, names, votes_volume, supports, origin, shape, args)
+                write_votes(acquisitions, votes_volume, supports, origin, shape)
             track_voxel_votes = int(votes_volume.sum(dtype=np.uint64))
+            voted = perf_counter()
             with output_grid(out/"vesselness.npy", np.float32, shape) as score:
                 labels, segmentation = segment(votes_volume, out, score, mask)
+        segmented = perf_counter()
+        print("Building surface and vascular graph", flush=True)
         geometry = write_geometry(out, mask, labels, origin + STEP / 2)
-    report = dict(method="Jerman (Wenyu), native lumen and VesselVio graph",
+    timings = dict(prepare_tracks=prepared-started, vote=voted-prepared,
+                   filter_and_segment=segmented-voted, geometry=perf_counter()-segmented)
+    print(f"Stage times in seconds: {timings}", flush=True)
+    report = dict(timings_s=timings, readers=workers, filter_threads=args.threads,
+                  decoded_by=dict(Counter(item.reader for item in acquisitions)),
+                  method="Jerman (Wenyu), native lumen and VesselVio graph",
                   python_version=sys.version.split()[0], input_files=records,
                   tracks=sum(item["tracks"] for item in records), rows=sum(item["rows"] for item in records),
                   grid=dict(origin_edge_mm=origin.tolist(), spacing_mm=STEP, shape_xyz=shape.tolist()),
@@ -133,6 +144,7 @@ def run(args, out):
                                   sl_unit_um=args.sl_unit_um, sl_frame_ms=args.sl_frame_ms,
                                   sl_calibration_policy="MAT metadata, then per-field fallback"),
                   track_voxel_votes=track_voxel_votes, **segmentation, **geometry)
+    reuse.seal(out, report, key)
     (out/"run.json").write_text(json.dumps(report, indent=2, allow_nan=False)+"\n", encoding="utf-8")
 
 
@@ -145,7 +157,16 @@ def main():
     parser.add_argument("--origin-mm", type=float, nargs=3, metavar=("X","Y","Z"),
                         help="Exact lower voxel edges, for reproducing a known grid. Requires --shape.")
     parser.add_argument("--shape", type=int, nargs=3, metavar=("NX","NY","NZ"))
-    parser.add_argument("--threads", type=int, default=min(2, config.NUMBA_NUM_THREADS))
+    parser.add_argument("--threads", type=int, default=min(8, config.NUMBA_NUM_THREADS),
+                        help="Numba threads for the reconstruction kernels.")
+    parser.add_argument("--readers", type=int, help="Concurrent input files (default: automatic, up to eight).")
+    parser.add_argument("--track-cache", type=Path, help="Keep verified decoded tracks here for later runs.")
+    parser.add_argument("--reuse-cache", type=Path, action="append", default=[],
+                        help="Also look for matching tracks in this earlier cache. May be repeated.")
+    parser.add_argument("--playback-cache", type=Path,
+                        help="Also prepare independent viewer observations while each MAT is in memory.")
+    parser.add_argument("--reuse-output", type=Path, action="append", default=[],
+                        help="Check an earlier output directory for an exact verified match.")
     args = parser.parse_args()
     if (args.origin_mm is None) != (args.shape is None):
         parser.error("Use --origin-mm and --shape together.")
@@ -155,6 +176,8 @@ def main():
         parser.error("SL_linked scale and frame interval must be finite and positive.")
     if not 1 <= args.threads <= config.NUMBA_NUM_THREADS:
         parser.error(f"--threads must be 1 to {config.NUMBA_NUM_THREADS}.")
+    if args.readers is not None and args.readers < 1:
+        parser.error("--readers must be positive.")
     set_num_threads(args.threads)
     target = args.out.resolve()
     if target.exists():

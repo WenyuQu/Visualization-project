@@ -64,7 +64,7 @@ def cells(path, kind):
                     yield np.column_stack([np.asarray(getattr(item,k)).ravel() for k in CENTROID])
 
 
-@njit
+@njit(cache=True)
 def sample_runs(xyz, times, starts, ticks, first, count, t0, dt):
     pos=np.empty((ticks[-1],3),np.float32)
     frames=np.empty(ticks[-1],np.int32)
@@ -82,7 +82,7 @@ def sample_runs(xyz, times, starts, ticks, first, count, t0, dt):
     return pos,frames
 
 
-@njit
+@njit(cache=True)
 def raw_speeds(xyz,times,starts):
     result=np.full(len(starts)-1,np.nan,np.float32)
     for k in range(len(result)):
@@ -96,23 +96,30 @@ def raw_speeds(xyz,times,starts):
     return result
 
 
-def extract(path, fmt, known=None, user_space=None, user_dt=None):
+def extract(path, fmt, known=None, user_space=None, user_dt=None, *, verified_sha256=None):
     from prepare_local import read_raw
     if not fmt.space_source:
         fmt = fmt.resolve(user_space, user_dt, timestamp_interval=user_dt)
     dt, spacing = fmt.dt, fmt.spacing
     if known:
-        native,off,raw_frames=read_raw(path,known,native_units=True)
+        native,off,raw_frames=read_raw(path,known,native_units=True,verified_sha256=verified_sha256)
         xyz=fmt.xyz_mm(native).astype('f4')
         f=raw_frames-fmt.frame_base+1
         if f.min()<1 or f.max()>fmt.frames:
             raise ValueError('Frame index is outside the declared timeline.')
         return xyz,off,f,raw_speeds(xyz,fmt.time_ms(raw_frames),off),fmt.frames,dt,0.,len(f),'centroid',spacing,xyz
-    tracks=[c for c in cells(path,fmt.kind) if len(c)]
-    if not tracks: raise ValueError('The file contains no track positions.')
-    off=np.r_[0,np.cumsum([len(c) for c in tracks])]
-    a=np.concatenate(tracks).astype(float,copy=False)
-    del tracks
+    bulk = None
+    if fmt.kind == 'SL_linked' and h5py.is_hdf5(path):
+        from core.native_tracks import centroid_arrays
+        bulk = centroid_arrays(path)
+    if bulk is not None:
+        a, off = bulk
+    else:
+        tracks=[c for c in cells(path,fmt.kind) if len(c)]
+        if not tracks: raise ValueError('The file contains no track positions.')
+        off=np.r_[0,np.cumsum([len(c) for c in tracks])]
+        a=np.concatenate(tracks).astype(float,copy=False)
+        del tracks
     if not np.isfinite(a).all(): raise ValueError('A coordinate or time is not finite.')
     times=a[:,3].copy()
     boundaries=np.zeros(len(a),bool);boundaries[off[:-1]]=True

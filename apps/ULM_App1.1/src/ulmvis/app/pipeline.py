@@ -110,9 +110,10 @@ TUBULAR = {"estimate_support_radii": (.05, "Estimating radii"), "radius_statisti
 _FLOW_FRAME = re.compile(r"Prepared scientific frame (\d+)/(\d+)")
 _FIT_FILE = re.compile(r"Fitted flow (\d+)/(\d+): (\S+)")
 FITTED_FLOW = "outputs/fittedflow"  # Jerry's fit (no longer a stage; code kept)
-# Wenyu's reconstruct.py prints these lines (nothing during the Jerman filter and the graph).
+# The reconstruction reports completed files and filter scales as they finish.
 _JERMAN_GRID = re.compile(r"20 um grid")
 _JERMAN_FILE = re.compile(r"Acquisition (\d+)/(\d+): (\d+) tracks")
+_JERMAN_SCALE = re.compile(r"^sigma (\d+) voxels complete")
 _JERMAN_DONE = re.compile(r"Reconstruction saved to")
 # The rat-brain viewer's selection.prepare_selection reports these lines.
 _CHECK_FILE = re.compile(r"Checking (\d+)/(\d+): (.+)")
@@ -140,14 +141,34 @@ class ProgressParser:
         if stage == "prepare" and event and event["event"] == "copy":
             return Progress(_ratio(event, 0, 1), f"Linking track files {event['completed']}/{event['total']}")
         if stage == "reconstruct":
+            if event and event["event"] == "decoding":
+                done, total = event["completed"], event["total"]
+                action = "Reused tracks" if event.get("reader") == "cache" else "Read tracks"
+                if done:
+                    message = f"{action} · {done}/{total} files ready · {event['file']}"
+                else:
+                    workers = event["workers"]
+                    label = "reader" if workers == 1 else "readers"
+                    message = f"Preparing vessels and bubbles · 0/{total} files · {workers} {label}"
+                return Progress(_ratio(event, 0., .60), message)
+            if line.startswith("Reused verified vessel"):
+                return Progress(.98, line)
             if _JERMAN_GRID.search(line):
-                return Progress(.02, "Voting tracks into the 20 µm grid")
+                return Progress(.60, "Voting tracks into the 20 µm grid")
             match = _JERMAN_FILE.search(line)
             if match:
                 done, total, tracks = map(int, match.groups())
                 message = (f"Voted file {done}/{total} ({tracks:,} tracks)" if done < total else
-                           "Jerman vesselness, segmentation and VesselVio graph (no progress reported)")
-                return Progress(.02+.38*done/total, message)
+                           "Jerman filter · starting scale 1 of 4")
+                return Progress(.60+.07*done/total, message)
+            match = _JERMAN_SCALE.search(line)
+            if match:
+                scale = int(match.group(1))
+                return Progress(.67+.04*scale, f"Jerman filter · {scale} of 4 scales complete")
+            if line.startswith("Segmenting vessels"):
+                return Progress(.84, line)
+            if line.startswith("Building surface and vascular graph"):
+                return Progress(.87, line)
             if _JERMAN_DONE.search(line):
                 return Progress(1., "Reconstruction saved")
             return Progress()
@@ -156,7 +177,11 @@ class ProgressParser:
                 match = pattern.search(line)
                 if match:
                     done, total = int(match.group(1)), int(match.group(2))
-                    return Progress(low+(high-low)*(done-1)/total, f"{verb} file {done}/{total}: {match.group(3)}")
+                    return Progress(low+(high-low)*done/total, f"{verb} file {done}/{total}: {match.group(3)}")
+            if line.startswith("Measured input readers"):
+                return Progress(.15, line)
+            if line.startswith("Reused verified playback"):
+                return Progress(.85, line)
             if line.startswith("Calculating density"):
                 return Progress(.75, "Density, reference view and playback cache")
             if line.startswith("Scoring track visibility"):
@@ -206,8 +231,8 @@ class Stage:
 
 STAGES = (
     Stage("prepare", "Prepare selected track files", 2, "tracks/.complete"),
-    Stage("reconstruct", "Reconstruction · Wenyu's Jerman method", 70, JERMAN+"/run.json"),
-    Stage("bubbles", "Measured bubbles · rat-brain viewer's preparation", 28, MEASURED+"/bubbles.json"),
+    Stage("reconstruct", "Reconstruction · Wenyu's Jerman method", 91, JERMAN+"/run.json"),
+    Stage("bubbles", "Measured bubbles · rat-brain viewer's preparation", 7, MEASURED+"/bubbles.json"),
 )
 BY_KEY = {stage.key: stage for stage in STAGES}
 _OUTPUTS = {"reconstruct": (JERMAN,), "bubbles": (MEASURED,)}
@@ -243,6 +268,17 @@ def command(run: Path, stage: str) -> list[str]:
     if stage == "reconstruct":
         # Wenyu's command from his README, on this run's track folder.
         result = [str(jerman_python()), str(jerman_dir()/"reconstruct.py"), str(run/"tracks"), "--out", str(run/JERMAN)]
+        cache = run/"cache"/"decoded_tracks"
+        result += ["--track-cache", str(cache), "--playback-cache", str(run/"cache/playback_blocks")]
+        # Render-only runs can also supply verified per-file playback blocks.
+        earlier = set(run.parent.glob("*/cache/decoded_tracks"))
+        earlier.update(p.parent/"decoded_tracks" for p in run.parent.glob("*/cache/playback_blocks"))
+        for previous in sorted(earlier):
+            if previous != cache:
+                result += ["--reuse-cache", str(previous)]
+        for previous in sorted(run.parent.glob("*/outputs/jerman/run.json"), reverse=True):
+            if previous.parent != run/JERMAN:
+                result += ["--reuse-output", str(previous.parent)]
         for key, flag in (("sl_unit_um", "--sl-unit-um"), ("sl_frame_ms", "--sl-frame-ms")):
             if key in scale:
                 result += [flag, str(scale[key])]

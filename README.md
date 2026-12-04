@@ -1,6 +1,6 @@
 # Visualization-project · ULMvis
 
-**ULM App 2 for Windows** opens measured microbubbles and optional reconstructed vessels in one viewer. [Download the portable ZIP](https://github.com/WenyuQu/Visualization-project/releases/download/ulm-app2-windows-2026.11.29/ULM_App2.zip) or [browse the source and usage guide](https://github.com/WenyuQu/Visualization-project/tree/ulm-app2-windows-2026.11.29/apps/ULM_App2).
+**ULM_App1.1 for Windows** opens measured microbubbles and optional reconstructed vessels in one viewer. [Download the portable ZIP](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App1.1/ULM_App1.1.zip) or [browse the source and usage guide](https://github.com/WenyuQu/Visualization-project/tree/ULM_App1.1/apps/ULM_App1.1).
 
 用于三维超声定位显微成像（ULM）轨迹分析、代表流动画和交互式深度可视化的 Python 项目。桌面窗口支持旋转、缩放、时间轴播放、深度切片、焦点区域，以及 PNG / MP4 导出。
 

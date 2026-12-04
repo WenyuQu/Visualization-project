@@ -66,7 +66,17 @@ def main(argv=None) -> int:
     interval = value.get("sl_frame_ms")
     check_previous_reconstruction(run, files, space, interval)
     (out/"bubbles.json").unlink(missing_ok=True)
+    vessel_report = run/"outputs/jerman/run.json"
+    verified = {}
+    if vessel_report.is_file():
+        records = json.loads(vessel_report.read_text(encoding="utf-8"))["input_files"]
+        verified = {row["file"]: row for row in records}
+    previous = [p for p in run.parent.glob("*/outputs/measured/selections") if p != out/"selections"]
+    blocks = run/"cache/playback_blocks"
+    earlier_blocks = [p for p in run.parent.glob("*/cache/playback_blocks") if p != blocks]
     cache = prepare_selection(files, out/"selections", spec, space, interval,
+                              block_cache=blocks, previous_blocks=earlier_blocks,
+                              parallel=True, verified=verified, previous=previous,
                               report=lambda message: print(message, flush=True))
     print("Scoring track visibility…", flush=True)
     evidence(Dataset(cache))

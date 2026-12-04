@@ -1,4 +1,7 @@
 """Build a bounded physical density grid and a data-driven reference for a MAT selection."""
+from concurrent.futures import ProcessPoolExecutor, as_completed
+import multiprocessing as mp
+import shutil
 import hashlib
 import json
 from pathlib import Path
@@ -7,7 +10,8 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from scipy.ndimage import gaussian_filter, map_coordinates
 
-from mat_input import describe, extract
+from playback_blocks import prepare_block, snapshot, unpack_block
+from ulm_parallel import checked_source, file_stamp, linked_cells, reader_limit, watch_parent
 from packing import POINT, store_block, tile_points
 from prepare_local import build_lock, digest, write_json
 
@@ -74,37 +78,57 @@ def artifact(path):
     return dict(file=path.name,bytes=path.stat().st_size,sha256=digest(path))
 
 
-def pack(paths, sources, space, interval, stage, known, report, timestamp_interval):
-    total=len(paths);info=[];blocks=[]
-    lo=np.full(3,np.inf);hi=-lo.copy();motion=np.zeros((3,3));calibrated=[]
-    longest=0
-    for i,(path,entry) in enumerate(zip(paths,sources)):
-        report(f'Reading {i+1}/{total}: {path.name}')
+def _checked_block(path, prior, known, space, interval, timestamp_interval, cache, previous):
+    # Render only hashes and decodes the same file back to back, keeping it hot.
+    captured = snapshot(path, prior, known, space, interval, timestamp_interval, cache)
+    if captured is not None:
+        return captured
+    entry, token = checked_source(path, prior)
+    block, method = prepare_block(path, entry, token, known.get(entry['sha256']), space, interval,
+                                  timestamp_interval, cache, previous)
+    return entry, token, False, block, method
+
+
+def _read_all(jobs, workers, report):
+    results = [None] * len(jobs)
+    report(f'Measured input readers: {workers}')
+    if workers == 1:
+        for i, job in enumerate(jobs):
+            results[i] = _checked_block(*job)
+            report(f'Reading {i+1}/{len(jobs)}: {job[0].name}')
+        return results
+    with ProcessPoolExecutor(workers, mp_context=mp.get_context('spawn'), initializer=watch_parent) as pool:
         try:
-            original=known.get(entry['sha256'])
-            fmt=describe(path,original).resolve(space,interval,timestamp_interval=timestamp_interval)
-            xyz,off,frames,speeds,nframes,dt,t0,nraw,clock,spacing,observed=extract(path,fmt,original)
-            if not np.isfinite(xyz).all() or not np.isfinite(observed).all(): raise ValueError('Coordinates exceed the playback precision.')
-            if path.stat().st_mtime_ns!=entry['mtime_ns'] or path.stat().st_size!=entry['bytes']:
-                raise ValueError('The file changed during import. Select it again.')
-        except Exception as exc:
-            # Keep the offending input visible in the selector for decoder errors from either MAT library.
-            raise ValueError(f'{path.name}: {exc}') from exc
-        lo=np.minimum(lo,observed.min(0));hi=np.maximum(hi,observed.max(0))
-        if spacing is not None: calibrated.append(spacing)
-        lengths=np.diff(off);longest=max(longest,int(lengths.max()))
-        displacement=xyz[off[1:]-1].astype(float)-xyz[off[:-1]]
-        length=np.linalg.norm(displacement,axis=1)
-        unit=displacement/np.maximum(length,1.e-30)[:,None]
-        motion+=(unit.T*length)@unit
-        tmp=stage/f'block_{i}.npz'
-        np.savez(tmp,xyz=xyz,off=off,frame=frames,speeds=speeds)
-        np.save(stage/f'observed_{i}.npy',observed)
-        blocks.append(tmp)
-        record=dict(entry, **fmt.report(), clock=clock, source_samples=nraw, render_samples=len(frames),
-                    tracks=len(off)-1, frames=nframes)
-        record.update(frame_ms=dt, start_ms=t0, time_source=fmt.time_source)
+            pending = {pool.submit(_checked_block, *job): i for i, job in enumerate(jobs)}
+            for count, future in enumerate(as_completed(pending), 1):
+                i = pending[future]
+                results[i] = future.result()
+                report(f'Reading {count}/{len(jobs)}: {jobs[i][0].name}')
+        except BaseException:
+            if hasattr(pool, 'terminate_workers'):
+                pool.terminate_workers()
+            raise
+    return results
+
+
+def pack(paths, sources, archives, stage, report):
+    total = len(paths)
+    info, blocks, calibrated = [], [], []
+    lo = np.full(3, np.inf)
+    hi = -lo.copy()
+    motion = np.zeros((3, 3))
+    longest = 0
+    # Preserve file numbering and floating-point reduction order regardless of I/O completion.
+    for i, archive in enumerate(archives):
+        record, lower, upper, spacing, length, direction = unpack_block(archive, sources[i], stage, i)
         info.append(record)
+        blocks.append(stage/f'block_{i}.npz')
+        lo = np.minimum(lo, lower)
+        hi = np.maximum(hi, upper)
+        if spacing is not None:
+            calibrated.append(spacing)
+        longest = max(longest, length)
+        motion += direction
     report('Calculating density and the reference view from the selection…')
     bounds=np.stack([lo,hi]);step,edge,shape=describe_grid(lo,hi,calibrated)
     counts=np.zeros(max(d['frames'] for d in info),np.int64)
@@ -160,26 +184,71 @@ def pack(paths, sources, space, interval, stage, known, report, timestamp_interv
                 tile_shape=dims.tolist(),tile_size=tile)
 
 
+def _reuse_scene(previous, key, sources, stage):
+    # Each run owns its files. A later deletion or edit cannot change another scene.
+    for root in previous:
+        prior = root/key
+        try:
+            raw = (prior/'scene.json').read_bytes()
+            if hashlib.sha256(raw).hexdigest() != (prior/'scene.sha256').read_text('ascii').strip():
+                continue
+            meta = json.loads(raw)
+            if meta['format'] != SCHEMA or meta['selection_key'] != key:
+                continue
+            if [(s['name'], s['sha256']) for s in meta['inputs']] != [(s['name'], s['sha256']) for s in sources]:
+                continue
+            for kind, name in [('points', 'points.npy'), ('index', 'index.npz'), ('speeds', 'track_speeds.npy')]:
+                if meta[kind]['file'] != name:
+                    raise ValueError('Unexpected scene filename')
+                shutil.copyfile(prior/name, stage/name)
+                if artifact(stage/name) != meta[kind]:
+                    raise ValueError('Incomplete playback cache')
+            for row, source in zip(meta['inputs'], sources):
+                row.update(source)
+            return meta
+        except (OSError, KeyError, ValueError, TypeError):
+            continue
+    return None
+
+
 def prepare_selection(files, cache_root, spec, space=None, interval=None, override=False, report=print, *,
-                      timestamp_interval=None):
+                      timestamp_interval=None, parallel=False, verified=None, previous=(),
+                      block_cache=None, previous_blocks=()):
     if override:
         report('Manual entries fill missing fields. Calibration declared in the MAT takes precedence.')
-    paths=source_paths(files)
-    sources=[]
-    for i,p in enumerate(paths,1):
-        report(f'Checking {i}/{len(paths)}: {p.name}')
-        st=p.stat();sources.append(dict(name=p.name,sha256=digest(p),bytes=st.st_size,mtime_ns=st.st_mtime_ns))
-    payload=[SCHEMA,[(s['name'],s['sha256']) for s in sources],space,interval,timestamp_interval]
-    key=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
-    cache=Path(cache_root)/key
-    known={d['sha256']:d for d in spec['files']}
+    paths = source_paths(files)
+    prior = verified or {}
+    known = {d['sha256']: d for d in spec['files']}
+    root = Path(cache_root)
+    root.mkdir(parents=True, exist_ok=True)
+    sizes = [p.stat().st_size for p in paths]
+    workers = reader_limit(sizes, streaming=all(linked_cells(p) for p in paths)) if parallel else 1
+    # The standalone selector also benefits when a later selection overlaps.
+    blocks = Path(block_cache) if block_cache is not None else root/"playback_blocks"
+    jobs = [(p, prior.get(p.name), known, space, interval, timestamp_interval,
+             blocks, previous_blocks) for p in paths]
+    results = _read_all(jobs, workers, report)
+    sources = [r[0] for r in results]
+    archives = [r[3] for r in results]
+    report(f'Verified playback snapshots: {sum(r[2] for r in results)}/{len(paths)}')
+    report(f'Playback blocks reused: {sum(r[4] != "decoded" for r in results)}/{len(paths)}')
+    payload = [SCHEMA, [(s['name'], s['sha256']) for s in sources], space, interval, timestamp_interval]
+    key = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    cache = root/key
     with build_lock(cache):
-        if not scene_ready(cache,key):
-            with TemporaryDirectory(dir=cache,prefix='building_') as work:
-                stage=Path(work)
-                meta=pack(paths,sources,space,interval,stage,known,report,timestamp_interval)
-                meta['selection_key']=key
-                for name in ('points','index','speeds'):
+        if not scene_ready(cache, key):
+            with TemporaryDirectory(dir=cache, prefix='building_') as stage_name:
+                stage = Path(stage_name)
+                meta = _reuse_scene(previous, key, sources, stage)
+                if meta is None:
+                    meta = pack(paths, sources, archives, stage, report)
+                else:
+                    report('Reused verified playback data')
+                if any(file_stamp(p) != r[1] for p, r in zip(paths, results)):
+                    raise ValueError('A source changed during import. Please retry.')
+                meta['selection_key'] = key
+                for name in ('points', 'index', 'speeds'):
                     (stage/meta[name]['file']).replace(cache/meta[name]['file'])
-                write_json(cache/'scene.json',meta)
+                write_json(cache/'scene.json', meta)
+                (cache/'scene.sha256').write_text(digest(cache/'scene.json') + '\n', encoding='ascii')
     return cache

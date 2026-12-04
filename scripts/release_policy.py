@@ -24,9 +24,50 @@ RAT_BRAIN_TESTS = {"test_selection.py", "test_bead_gpu.py", "test_layer_gpu.py"}
 RAT_BRAIN_SOURCE_SUFFIXES = {".py", ".cpp", ".h", ".hlsl"}
 
 
+# The Windows app is a versioned source snapshot. Runtime libraries ship only as release assets.
+WINDOWS_APP = Path("apps/ULM_App1.1")
+WINDOWS_APP_FILES = {
+    ".gitattributes",
+    "README.md",
+    "README.txt",
+    "START_ULM_APP.cmd",
+    "pyproject.toml",
+    "reconstruction/jerman_vesselvio/.gitattributes",
+    "reconstruction/jerman_vesselvio/README.md",
+    "reconstruction/jerman_vesselvio/SHA256SUMS.txt",
+    "reconstruction/jerman_vesselvio/SOURCES.md",
+    "reconstruction/jerman_vesselvio/requirements.txt",
+    "reconstruction/jerman_vesselvio/third_party/VesselVio/LICENSE",
+    "rendering/rat_brain_viewer/app/dataset_spec.json",
+    "rendering/refrence_v1/COMPARE_REFERENCE_V1.cmd",
+    "rendering/refrence_v1/EXPORT_REFERENCE_V1.cmd",
+    "rendering/refrence_v1/README_REFERENCE_V1.md",
+    "src/ulmvis/fittedflow/resources/appearance.json",
+    "src/ulmvis/fittedflow/resources/houdini_camera.json",
+    "src/ulmvis/fittedflow/resources/reference_recipe.json",
+    "src/ulmvis/presets/depth.json",
+    "src/ulmvis/presets/export.json",
+    "src/ulmvis/presets/flow.json",
+    "src/ulmvis/presets/presentation.json",
+    "src/ulmvis/presets/scientific.json",
+    "src/ulmvis/presets/stable.json",
+}
+
+
+def windows_app_source(path: Path) -> bool:
+    relative = path.relative_to(WINDOWS_APP)
+    if relative.as_posix() in WINDOWS_APP_FILES:
+        return True
+    if any(part.startswith(".") or part in {"runtime", "workspace", "cache", "build"} for part in relative.parts):
+        return False
+    return relative.parts[:1] in {("src",), ("rendering",), ("reconstruction",)} and relative.suffix in RAT_BRAIN_SOURCE_SUFFIXES
+
+
 def candidate(relative:str)->bool:
     p=Path(relative)
     if p.suffix.lower() in DENIED_SUFFIXES or "__pycache__" in p.parts or any(part.endswith(".egg-info") for part in p.parts):return False
+    if p.is_relative_to(WINDOWS_APP):
+        return windows_app_source(p)
     if relative.startswith(JERMAN_DIR + "/"):
         name = relative[len(JERMAN_DIR) + 1:]
         return name in JERMAN_FILES or (
@@ -48,6 +89,7 @@ def candidates(root:Path)->list[Path]:
     paths=[root/name for name in ROOT_FILES if (root/name).is_file()]
     for tree in ("src/ulmvis","configs/ulmvis","tests_modular",".github","requirements","docs","scripts",JERMAN_DIR):
         paths.extend(p for p in (root/tree).rglob("*") if p.is_file() and candidate(p.relative_to(root).as_posix()))
+    paths.extend(p for p in (root / WINDOWS_APP).rglob("*") if p.is_file() and candidate(p.relative_to(root).as_posix()))
     viewer = root / RAT_BRAIN_DIR
     paths.extend(viewer / name for name in RAT_BRAIN_ENTRIES if (viewer / name).is_file())
     paths.extend(p for p in (viewer / "app").glob("*") if p.is_file() and candidate(p.relative_to(root).as_posix()))

@@ -12,6 +12,8 @@ from ulm_mat_calibration import describe, has_hdf5_header
 
 
 SUPPORTED = {".mat", ".npz"}
+NPZ_INFO = dict(kind="npz", unit_um=None, frame_ms=None,
+                space_source="physical mm", time_source="NPZ timestamps")
 
 
 def source_names(path):
@@ -140,11 +142,10 @@ def classic_state(values):
     raise ValueError(f"Unsupported x_upd layout {state.shape}.")
 
 
-def iter_tracks(file, name, unit_um, frame_ms, *, calibration_info=None):
+def iter_tracks(file, name, unit_um, frame_ms, *, calibration_info=None, calibration=None):
     if Path(name).suffix.lower() == ".npz":
         if calibration_info is not None:
-            calibration_info.update(kind="npz", unit_um=None, frame_ms=None,
-                                    space_source="physical mm", time_source="NPZ timestamps")
+            calibration_info.update(NPZ_INFO)
         with np.load(file, allow_pickle=False) as archive:
             values = track_array(archive["values"])
             offsets = archive["offsets"]
@@ -155,7 +156,8 @@ def iter_tracks(file, name, unit_um, frame_ms, *, calibration_info=None):
             for start, stop in zip(offsets[:-1], offsets[1:]):
                 yield values[start:stop]
         return
-    calibration = describe(file).resolve(unit_um, frame_ms)
+    if calibration is None:
+        calibration = describe(file).resolve(unit_um, frame_ms)
     if calibration_info is not None:
         calibration_info.update(calibration.report())
     if has_hdf5_header(file):
