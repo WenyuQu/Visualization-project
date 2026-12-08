@@ -147,9 +147,8 @@ class LauncherWindow(QMainWindow):
                  "For <b>SL_link</b> files, check the spacing and the frame interval below it against your acquisition. "
                  "Enter a name in <b>Run name</b>."),
             Step(self.start_button, "Build vessels and bubbles",
-                 "<b>Reconstruct and render</b> builds the vessel surface and prepares the measured bubbles."
-                 "<br><br><span style='color:#ff989a; font-size:12px'>Large reconstructions can still take hours. "
-                 "Use <b>Render only</b> unless you need a vessel surface.</span>", placement="above"),
+                 "<b>Reconstruct and render</b> builds the vessel surface and prepares the measured bubbles.",
+                 placement="above"),
             Step(self.render_button, "View measured bubbles",
                  "Choose <b>Render only</b> to prepare just the measured bubbles.", placement="below"),
             Step(self.overall, "Follow the run",
@@ -209,9 +208,9 @@ class LauncherWindow(QMainWindow):
         form.addWidget(self.name_edit, 3, 1)
         d.addLayout(form)
         self.start_button = QPushButton("Reconstruct and render")
+        self.start_button.setObjectName("primary")
         self.start_button.clicked.connect(lambda: self.start_new(vessels=True))
         self.render_button = QPushButton("Render only")
-        self.render_button.setObjectName("primary")
         self.render_button.clicked.connect(lambda: self.start_new(vessels=False))
         start = QHBoxLayout()
         start.addWidget(self.start_button, 1)

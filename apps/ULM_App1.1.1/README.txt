@@ -1,4 +1,4 @@
-ULM_App1.1 (portable, Windows 10/11 x64)
+ULM_App1.1.1 (portable, Windows 10/11 x64)
 
 1. Extract the entire ZIP to a short, writable folder outside Program Files, such as E:\Apps.
    If your Windows extraction tool has a 260-character path limit, keep the folder path you select to 65 characters or fewer.
@@ -9,7 +9,6 @@ To reopen older runs, use Change workspace and select the existing workspace fol
 Runs are saved in the "workspace" folder beside the exe.
 "Reconstruct and render": Wenyu's vessels + measured bubbles.
 "Render only": measured bubbles without the reconstruction.
-Large reconstructions can still take hours. Use Render only unless you need a vessel surface.
 
 For each MAT file, the app prepares vessel tracks and measured bubbles separately while the file is still in the operating system's read cache. Render only skips vessel work. Up to eight readers can run at once, depending on input size, available memory and CPU capacity. Jerman filtering shares the CPU across overlapping slices and uses one global maximum per scale. No CUDA installation is needed.
 

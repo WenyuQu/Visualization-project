@@ -25,7 +25,7 @@ RAT_BRAIN_SOURCE_SUFFIXES = {".py", ".cpp", ".h", ".hlsl"}
 
 
 # The Windows app is a versioned source snapshot. Runtime libraries ship only as release assets.
-WINDOWS_APP = Path("apps/ULM_App1.1")
+WINDOWS_APP = Path("apps/ULM_App1.1.1")
 WINDOWS_APP_FILES = {
     ".gitattributes",
     "README.md",

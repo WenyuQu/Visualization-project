@@ -1,12 +1,12 @@
-# ULM_App1.1 for Windows x64
+# ULM_App1.1.1 for Windows x64
 
-[Download ULM_App1.1.zip](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App1.1/ULM_App1.1.zip) from the private project release. Extract the whole folder to a short, writable local path on Windows 10 or 11. Double-click **ULM App.exe**. The portable download includes both Python environments and the native libraries.
+[Download ULM_App1.1.1.zip](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App1.1.1/ULM_App1.1.1.zip) from the private project release. Extract the whole folder to a short, writable local path on Windows 10 or 11. Double-click **ULM App.exe**. The portable download includes both Python environments and the native libraries.
 
 ## Open or create a run
 
 To continue with an existing workspace, use **Change workspace**, then select a completed entry in **Previous runs** and click **Open viewer**. No conversion is needed.
 
-For a new run, use **Add files** or **Add folder**. Check the fallback spacing and frame interval for files with missing calibration. Use **Render only** for measured bubbles. Choose **Reconstruct and render** when you also need a vessel surface. Large reconstructions can still take hours.
+For a new run, use **Add files** or **Add folder**. Check the fallback spacing and frame interval for files with missing calibration. Choose **Reconstruct and render** to build a vessel surface and prepare measured bubbles. Choose **Render only** to prepare measured bubbles alone.
 
 The viewer starts with **Frame overlay** and **Flow direction**. Left-click to set focus depth, right-click to select a microbubble. **Export film** defaults to 0.05× playback at 30 fps. Some players cannot decode Quality 10 exports.
 
@@ -17,6 +17,9 @@ The launcher uses up to eight input readers, subject to available memory and CPU
 Keep completed runs in the same workspace to reuse verified acquisitions across selections. Exact repeats can also reuse verified vessel and playback outputs. Earlier versions may require one fresh pass. **Delete** in **Previous runs** removes that run's reusable caches.
 
 ## Measured performance
+
+These measurements are from ULM_App1.1. Version 1.1.1 changes the launcher and guide. The computation is unchanged.
+
 
 One Windows machine processed the same 168 MAT files (96.3 GB) using the portable launcher. Times end when the run is ready to open. Viewer startup and video export are excluded.
 
