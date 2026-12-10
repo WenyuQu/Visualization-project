@@ -25,8 +25,11 @@ RAT_BRAIN_SOURCE_SUFFIXES = {".py", ".cpp", ".h", ".hlsl"}
 
 
 # The Windows app is a versioned source snapshot. Runtime libraries ship only as release assets.
-WINDOWS_APP = Path("apps/ULM_App1.1.1")
+WINDOWS_APP = Path("apps/ULM_App1.5")
 WINDOWS_APP_FILES = {
+    "AUTO_TOUR.md",
+    "VERSION.txt",
+    "rendering/rat_brain_viewer/app/build_studio.cmd",
     ".gitattributes",
     "README.md",
     "README.txt",
@@ -56,6 +59,8 @@ WINDOWS_APP_FILES = {
 
 def windows_app_source(path: Path) -> bool:
     relative = path.relative_to(WINDOWS_APP)
+    if relative.parts[:1] == ("tests",):
+        return len(relative.parts) == 2 and relative.name.startswith("test_") and relative.suffix == ".py"
     if relative.as_posix() in WINDOWS_APP_FILES:
         return True
     if any(part.startswith(".") or part in {"runtime", "workspace", "cache", "build"} for part in relative.parts):

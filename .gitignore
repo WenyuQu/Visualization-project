@@ -119,12 +119,12 @@ outputs/
 !/reconstruction/jerman_vesselvio/third_party/VesselVio/library/
 !/reconstruction/jerman_vesselvio/third_party/VesselVio/library/*.py
 
-# Source snapshot for the Windows ULM_App1.1.1 release.
+# Source snapshot for the Windows ULM_App1.5 release.
 !/apps/
 /apps/*
-!/apps/ULM_App1.1.1/
-/apps/ULM_App1.1.1/runtime/
-/apps/ULM_App1.1.1/workspace/
-/apps/ULM_App1.1.1/**/.venv*/
-/apps/ULM_App1.1.1/**/*.dll
-/apps/ULM_App1.1.1/**/*.exe
+!/apps/ULM_App1.5/
+/apps/ULM_App1.5/runtime/
+/apps/ULM_App1.5/workspace/
+/apps/ULM_App1.5/**/.venv*/
+/apps/ULM_App1.5/**/*.dll
+/apps/ULM_App1.5/**/*.exe
