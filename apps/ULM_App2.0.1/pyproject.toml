@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ulmvis"
+version = "2.0.1"
+description = "Modular ULM trajectory analysis, representative flow and depth-aware visualisation"
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+dependencies = ["numpy>=2.5.3,<3", "scipy>=1.18.1,<2"]
+
+[project.optional-dependencies]
+test = ["pytest>=9.1.1,<10"]
+dev = ["pytest>=9.1.1,<10", "setuptools>=84"]
+render = ["pyvista>=0.49,<0.50", "vtk>=9.7.1,<9.8", "pillow>=12.3,<13"]
+video = ["imageio>=2.37,<3", "imageio-ffmpeg>=0.6,<0.7"]
+gui = ["matplotlib>=3.8,<4", "PySide6-Essentials>=6.12,<6.13", "pyvistaqt>=0.13.1,<0.14", "QtPy>=2.4,<3"]
+reconstruction = ["scikit-image>=0.26,<0.27", "pyvista>=0.49,<0.50", "vtk>=9.7.1,<9.8"]
+viewer = ["matplotlib>=3.8,<4", "pyvista>=0.49,<0.50", "vtk>=9.7.1,<9.8", "pillow>=12.3,<13", "PySide6-Essentials>=6.12,<6.13", "pyvistaqt>=0.13.1,<0.14", "QtPy>=2.4,<3",
+          "scikit-image>=0.26,<0.27", "imageio>=2.37,<3", "imageio-ffmpeg>=0.6,<0.7",
+          # the rat-brain viewer's renderer (Style menu): its requirements-win-py314.txt pins
+          "numba>=0.68.1,<0.69", "opencv-python-headless>=4.14,<5"]
+
+[project.scripts]
+ulm-preprocess = "ulmvis.app.cli:preprocess_main"
+ulm-analyse = "ulmvis.app.cli:analyse_main"
+ulm-flow = "ulmvis.app.cli:flow_main"
+ulm-viewer = "ulmvis.app.cli:viewer_main"
+ulm-export = "ulmvis.app.cli:export_main"
+ulm-fittedflow = "ulmvis.app.fittedflow:main"
+ulm-app = "ulmvis.app.launcher:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["ulmvis*"]
+
+[tool.setuptools.package-data]
+"ulmvis.presets" = ["*.json"]
+"ulmvis.fittedflow" = ["resources/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests_modular"]
+pythonpath = ["src"]
+addopts = "-ra"
+markers = [
+    "real_data: opt-in local data smoke test (ULM_REAL_DATA=1)",
+    "render: opt-in off-screen VTK smoke test (ULM_RENDER_TEST=1)",
+    "gui: opt-in Qt/VTK viewer smoke test (ULM_GUI_TEST=1)",
+]

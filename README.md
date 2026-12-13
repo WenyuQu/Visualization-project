@@ -1,8 +1,8 @@
 # Visualization-project · ULMvis
 
-**ULM App 1.5 for Windows** includes a film editor with four camera paths, automatic vessel close-ups, view bookmarks, Spectral flow and a scale bar. Press **F1** in the launcher, viewer or film editor for an illustrated walkthrough.
+**ULM App 2.0.1 for Windows** adds track inspection, linked views, projected measurements, project files and reconstruction plugins. Cinematic macro now draws overlapping microbubbles in camera depth order, including after you clear focus.
 
-[Download the Windows app and guide](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App1.5/ULM_App1.5.zip) · [Read the PDF](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App1.5/ULM_App1.5_User_Guide.pdf) · [Browse the 1.5 source](apps/ULM_App1.5/README.md) · [Previous release](https://github.com/WenyuQu/Visualization-project/releases/tag/ULM_App1.1.1)
+[Windows x64 ZIP](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.0.1/ULM_App2.0.1.zip) · [English user guide](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.0.1/ULM_App2.0.1_User_Guide.pdf) · [Release notes](https://github.com/WenyuQu/Visualization-project/releases/tag/ULM_App2.0.1) · [Browse the 2.0.1 source](apps/ULM_App2.0.1/README.md) · [Previous release](https://github.com/WenyuQu/Visualization-project/releases/tag/ULM_App1.5)
 
 用于三维超声定位显微成像（ULM）轨迹分析、代表流动画和交互式深度可视化的 Python 项目。桌面窗口支持旋转、缩放、时间轴播放、深度切片、焦点区域，以及 PNG / MP4 导出。
 
