@@ -196,7 +196,3 @@ Source synchronization remains unknown, including within one file. Samples may i
 Dataset: Chavignon, Heiles, Hingot, Orset, Vivien and Couture (2023), *Deep and complex vascular anatomy in the rat brain described with Ultrasound Localization Microscopy in 3D*, [DOI 10.5281/zenodo.10204813](https://doi.org/10.5281/zenodo.10204813), v1, CC BY 4.0.
 
 **Software licence and publication rights are pending.** No project-wide open-source licence is asserted. Contributor and university/supervisor permissions must be resolved before public release. See [licensing](docs/licensing.md) and the [GitHub handoff](docs/github_handoff.md). Raw data, caches, videos, private configurations and historical workspace records are excluded from candidate GitHub files.
-
-## Use of AI
-
-OpenAI Codex (GPT-6) assisted with the browser demo, data conversion, testing and documentation in `web/explorer/`, the test entry point in `tests_modular/test_web_explorer.py` and the browser instructions in this README. See `web/explorer/README.md` for the scope of generation and validation.
