@@ -41,7 +41,3 @@ For individual checks, run the following commands in `web/explorer/`. The ready-
 Arthur Chavignon, Baptiste Heiles, Vincent Hingot, Cyrille Orset, Denis Vivien and Olivier Couture (2023). *Deep and complex vascular anatomy in the rat brain described with Ultrasound Localization Microscopy in 3D.* [Zenodo v1](https://doi.org/10.5281/zenodo.10204813), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 The first block contains 58,188 tracks. The converter reorders ZXY to XYZ, samples at 2 ms intervals and quantises coordinates to 0.0005 mm. Mean speed is the original path length divided by duration. The viewer interpolates between samples and projects the 3D volume onto a canvas. Time overlap does not establish synchronised physiological flow. Density depends on projection and display settings. The two images are renders of this data. [Aleph Neuro](https://github.com/alephneuro/microbubbles) inspired the preprocessing and interaction design.
-
-## Use of AI
-
-OpenAI Codex (GPT-6) generated and debugged the browser interface, projection and playback code, data preparation and build scripts, tests, website text and documentation in web/explorer. The illustrations were rendered from the cited data with the viewer code. The project team remains responsible for validating this work before release.
