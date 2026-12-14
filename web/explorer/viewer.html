@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#06090e">
+<title>ULMvis · Microbubble Explorer</title><style>/*STYLE*/</style></head>
+<body>
+<header>
+<div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><g transform="rotate(36 20 20)"><ellipse cx="12" cy="20" rx="7" ry="14" opacity=".55"/><ellipse cx="17" cy="20" rx="7" ry="17"/><ellipse cx="22" cy="20" rx="7" ry="17"/><ellipse cx="27" cy="20" rx="7" ry="14" opacity=".55"/></g></svg>ULMvis<span>4D</span></div>
+<div class="subtitle">Microbubble Explorer</div>
+<nav><button id="data" data-i="db" aria-label="Dataset details"><span>Dataset</span></button><button id="help" data-i="help" aria-label="Viewer guide"><span>Guide</span></button><button id="full" data-i="full" aria-label="Full screen" title="Full screen"></button></nav>
+</header>
+<main>
+<div id="problem" role="alert" hidden><h2>The demo could not load</h2><p>The embedded data is missing or incomplete. Download a fresh copy of explorer.html and reopen it in your browser.</p></div>
+<noscript>Enable JavaScript in your browser to view the 3D tracks.</noscript>
+<section id="scene" aria-label="Interactive volume">
+<canvas id="plot" tabindex="0" aria-label="3D microbubble trajectories. Drag to orbit, scroll to zoom and click a bubble to inspect."></canvas>
+<canvas id="overlay"></canvas>
+<div id="info"><div class="tag">ULTRASOUND LOCALIZATION MICROSCOPY</div><h1>Rat brain vasculature</h1><div class="meta"><b id="count">58,188</b> tracks <i></i> <span id="activity">Loading data…</span></div></div>
+<div class="camera surface">
+<button id="home" data-i="home" title="Reset camera (R)" aria-label="Reset camera"></button>
+<button id="spin" data-i="spin" title="Auto-rotate" aria-label="Auto-rotate" aria-pressed="false"></button>
+<div></div><button data-i="plus" id="zin" title="Zoom in" aria-label="Zoom in"></button><button id="zout" data-i="minus" title="Zoom out" aria-label="Zoom out"></button>
+</div>
+<div class="scale"><span id="scaleBar"></span><span id="scaleText">1 mm</span></div>
+<div id="tip">Drag to rotate <i></i> Scroll to zoom <i></i> Click to inspect</div>
+<div class="surface" id="inspect" hidden><button class="close" data-i="x" aria-label="Clear selection"></button><b id="trackName"></b><div id="details"></div><button id="replay" data-i="loop">Replay track</button></div>
+</section>
+<button id="show" data-i="adjust" aria-label="Show display settings" class="surface" hidden>Display</button>
+<aside class="surface" id="panel">
+<div class="row title"><strong data-i="adjust">Display</strong><button id="hide" data-i="closePanel" title="Hide display settings" aria-label="Hide display settings"></button></div>
+<div class="group">
+<div class="seg" id="mode"><button data-i="flow" aria-pressed="true">4D Flow</button><button data-i="path" aria-pressed="false">3D Tracks</button></div>
+<label for="color">Colour by</label><select id="color"><option>Mean speed</option><option>Depth</option><option>Flow direction</option></select>
+<div id="gradient"></div><div class="row ends"><span>0</span><span>25</span><span>50+ mm/s</span></div>
+</div>
+<div class="group sliders">
+<label for="brightness">Track opacity <output></output></label><input type="range" id="brightness" min="0" max="100" value="40">
+<div id="motion"><label for="tails">Trail length <output></output></label><input type="range" min="0" max="40" value="12" id="tails"></div>
+<label for="filter">Min. speed <output></output></label><input type="range" min="0" max="100" value="0" id="filter">
+</div>
+<div class="group" id="views"><div class="row"><span>Camera view</span><button id="reset">Reset all</button></div>
+<div class="seg"><button aria-pressed="true">3D</button><button>Front</button><button>Side</button><button>Top</button></div></div>
+</aside>
+<footer class="surface">
+<button id="play" data-i="pause" aria-label="Pause" title="Play or pause (Space)"></button>
+<button id="prev" data-i="prev" aria-label="Previous sample" title="Back 2 ms"></button>
+<button id="next" data-i="next" aria-label="Next sample" title="Forward 2 ms"></button>
+<div id="progress"><input type="range" id="time" min="0" max="398" step="0.1" value="148" aria-label="Time within block in milliseconds"></div>
+<div id="clock"><b>148.0</b> / 398 ms</div>
+<div class="divider"></div>
+<select id="speed" aria-label="Playback rate" title="Playback rate"><option value=".005">1/200×</option><option value=".01">1/100×</option><option value=".025" selected>1/40×</option><option value=".05">1/20×</option><option value=".1">1/10×</option><option value=".25">1/4×</option><option value="1">1×</option></select>
+<button id="loop" aria-pressed="true" data-i="loop" aria-label="Loop" title="Loop playback"></button>
+</footer>
+</main>
+<dialog id="dataset"><button class="close" data-i="x" aria-label="Close"></button>
+<div class="tag">OPEN DATASET</div><h2>Rat brain vasculature</h2>
+<p>Volumetric ultrasound localization microscopy (ULM) traces individual contrast microbubbles moving through vessels in a living rat brain after skull removal.</p>
+<h3>What you see</h3><p>This view uses 58,188 trajectories from <code>tracks_001.mat</code>. The 0–398 ms clock uses the timestamps in this file. Tracks may come from separate acquisitions with overlapping clocks. The display does not establish simultaneous flow across acquisitions.</p>
+<p>We converted 5,672,885 source positions to XYZ in mm, linearly resampled each track every 2 ms and quantized positions to 0.0005 mm for display. Mean speed uses the original 3D path length divided by its duration. Colour saturates at 50 mm/s. Direction uses net displacement along Z.</p>
+<h3>Data attribution</h3><p>Arthur Chavignon, Baptiste Heiles, Vincent Hingot, Cyrille Orset, Denis Vivien &amp; Olivier Couture (2023). <em>Deep and complex vascular anatomy in the rat brain described with Ultrasound Localization Microscopy in 3D.</em> Zenodo, v1.</p>
+<p><a href="https://doi.org/10.5281/zenodo.10204813" target="_blank" rel="noopener">10.5281/zenodo.10204813</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+<p>Viewer inspired by <a href="https://alephneuro.com/" target="_blank" rel="noopener">Aleph Neuro</a> and its <a href="https://github.com/alephneuro/microbubbles" target="_blank" rel="noopener">microbubbles project</a>. All rendering runs in your browser.</p></dialog>
+<dialog id="guide"><button class="close" data-i="x" aria-label="Close"></button>
+<div class="tag">VIEWER GUIDE</div><h2>Explore the volume</h2>
+<h3>Camera</h3><p>Drag to orbit. Scroll or pinch to zoom. Shift-drag, right-drag or use two fingers to pan. Press R to reset the camera.</p>
+<h3>Inspect a microbubble</h3><p>Click or tap a bright moving dot to pause and highlight its path. In 3D Tracks, pick any visible path. Replay follows that track’s time interval. Press Esc to deselect.</p>
+<h3>Playback</h3><p>Press Space to play or pause. Use the left and right arrow keys to step by 2 ms. At 1/40×, one second of playback advances the data clock by 25 ms. Turn off looping to stop at the end.</p>
+<h3>Display</h3><p>4D Flow shows active bubbles over a reference map of all qualifying paths. Set track opacity to zero to isolate moving bubbles. Switch to 3D Tracks for the accumulated geometry. Colours encode mean speed, depth or net Z direction.</p></dialog>
+<script id="encoded" type="application/octet-stream">TRACKS_BASE64</script>
+<script>/*APP*/</script></body></html>
