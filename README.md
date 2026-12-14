@@ -6,6 +6,16 @@
 
 **三维微泡查看器（Windows x64，Python 3.14.10）** 英文界面可勾选一个或多个轨迹 MAT。五种渲染风格按所选数据生成亮度网格和参考框。Microbubble close-up、Vessel focus 和 Crisp 支持 GPU 加速。[下载 Windows 便携包](https://github.com/WenyuQu/Visualization-project/releases/tag/microbubble-viewer-2026.11.29-gpu-py314) · [当前源码和运行说明](rendering/rat_brain_viewer/README.md) · [早期大鼠脑专版](https://github.com/WenyuQu/Visualization-project/releases/tag/rat-brain-viewer-2026.11.28-py314)
 
+## 网页演示 · Browser demo
+
+[项目演示与离线下载 / Demo and download](https://ulmvis.pages.dev/) · [直接打开 / Open explorer](https://ulmvis.pages.dev/explorer)
+
+无需安装。打开 4D Flow，暂停后点选微泡，再选择 Replay track。网页版内置一组数据。导入自己的 MAT 文件请使用上方的桌面版。
+
+The browser demo includes 58,188 tracks from one rat-brain dataset. Switch to **3D Tracks** to see whole paths or **4D Flow** to follow a single bubble. For offline use, choose **Download offline** on the demo page and open the saved HTML file in a browser.
+
+From a fresh checkout, open `web/explorer/index.html`. With the development dependencies installed, run `python -m pytest tests_modular/test_web_explorer.py` from the repository root. See `web/explorer/README.md` for the data source, conversion steps and rendering tests.
+
 ## 中文快速启动
 
 项目需要 **Python 3.14.x**。Windows 11 AMD64 和 macOS 15.7.3 / Apple M4 / 16 GB / 原生 ARM64 Python 3.14.6 已有验证记录。M2 及其他硬件尚未单独实测，不能直接套用 M4 的帧率结果。
