@@ -27,7 +27,7 @@ img,video { display:block; width:100%; border-radius:12px }
 .dark p,.dark figcaption { color:#c4d0db }
 video { aspect-ratio:16/9; background:black }
 .frames { margin:38px 0 26px; grid-template-columns:1fr 1fr; gap:24px }
-.frames img { margin-bottom:15px }
+.frames video { margin-bottom:15px }
 .frames strong,li strong { display:block; font-size:1.16rem; margin-bottom:4px }
 .note { font-size:.96rem; border-top:1px solid #ced9d5; padding-top:22px; margin-bottom:0 }
 .split { align-items:start }

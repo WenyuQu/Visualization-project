@@ -41,10 +41,20 @@
     <span class="label">Our results</span>
     <h2>From a whole network to one branch</h2>
     <div class="frames">
-      <figure><a href="assets/orbit.jpg"><img src="assets/orbit.jpg" alt="Blue and gold microbubble paths across the volume"></a>
-        <figcaption><strong>Whole volume · 3 s</strong>Follow the long arcs of the larger vessels across the field.</figcaption></figure>
-      <figure><a href="assets/focus.jpg"><img src="assets/focus.jpg" alt="A close view of fine paths between major vessels"></a>
-        <figcaption><strong>Closer view · 8 s</strong>Look for the smaller branches between the brighter paths.</figcaption></figure>
+      <figure>
+        <video controls muted loop playsinline preload="metadata" poster="assets/orbit.jpg" aria-label="Whole volume">
+          <source src="assets/whole-volume.webm" type="video/webm">
+          <source src="assets/whole-volume.mp4" type="video/mp4">
+        </video>
+        <figcaption><strong>Whole volume · 6 s</strong>Follow the long arcs of the larger vessels across the field. <a href="assets/whole-volume.mp4" download>Save MP4</a></figcaption>
+      </figure>
+      <figure>
+        <video controls muted loop playsinline preload="metadata" poster="assets/focus.jpg" aria-label="Closer view">
+          <source src="assets/closer-view.webm" type="video/webm">
+          <source src="assets/closer-view.mp4" type="video/mp4">
+        </video>
+        <figcaption><strong>Closer view · 6 s</strong>Look for the smaller branches between the brighter paths. <a href="assets/closer-view.mp4" download>Save MP4</a></figcaption>
+      </figure>
     </div>
     <p class="note">Our GPU render animates recorded paths. Timing across recordings is unverified, so the clip cannot establish whether two bubbles passed a point simultaneously.</p>
   </section>
