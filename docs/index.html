@@ -9,7 +9,7 @@
 <body id="home">
 <header class="wrap">
   <a class="brand" href="#home"><i aria-hidden="true"></i>ULMvis</a>
-  <nav aria-label="Main"><a href="#results">Our renders</a><a href="#features">Features</a><a href="#guide">Quick start</a><a href="#about">About</a></nav>
+  <nav aria-label="Main"><a href="#requirements">Requirements</a><a href="#results">Renders</a><a href="#features">Features</a><a href="#guide">Quick start</a><a href="#about">About</a></nav>
   <a class="button" href="#download">Download</a>
 </header>
 <main>
@@ -23,6 +23,29 @@
     <figure class="overview">
       <img src="assets/track-overview.png" alt="Blue, pink and gold points tracing a network of vessels">
       <figcaption>Microbubble tracks <span>Simulated playback</span></figcaption>
+    </figure>
+  </section>
+  <section id="requirements" class="wrap split">
+    <div>
+      <span class="label">Customer requirements</span>
+      <h2>What researchers asked us to do</h2>
+      <article>
+        <h3>Make vessel reconstruction more reliable</h3>
+        <p>How closely does the estimated vessel wall follow the actual boundary? We tested two methods on a simulated Y-shaped vessel whose dimensions we know.</p>
+        <p>One method identifies vessels from a map of bubble speeds. The other estimates the shape from cross-sections of the bubble paths. The dark outline shows the known boundary. Green shows each estimate.</p>
+        <p>In this example, both methods recover the fork. The cross-section estimate comes closer to the wall along the straight inlet, but gaps remain on both branches. We still need to check how well this holds for other shapes and recordings.</p>
+        <a href="assets/vessel-comparison.png">Inspect the full comparison</a>
+      </article>
+      <article>
+        <h3>Recreate the reference video with our own data</h3>
+        <p>Researchers asked us to reproduce the visual effect of the Physics for Medicine Paris video showing blood flow in 3D over time. Our 15-second render follows microbubble paths from a rotating overview into a close-up.</p>
+        <p>Compare the visible paths and motion in the two clips. The original study used whole-organ imaging. Our demonstration uses recorded tracks with simulated playback.</p>
+        <div class="actions"><a href="#results">Watch our render</a><a href="https://www.linkedin.com/posts/researchers-develop-an-ultrasound-probe-capable-ugcPost-7388883955476754432-siIX/">View the original on LinkedIn</a></div>
+      </article>
+    </div>
+    <figure>
+      <a href="assets/vessel-comparison.png"><img loading="lazy" src="assets/vessel-comparison.png" alt="Two estimates of a Y-shaped vessel. The lower estimate fills more of the known inlet width, while both leave gaps along the branches."></a>
+      <figcaption>Simulated vessel with a known boundary. The upper panel uses speed mapping and the lower panel uses trajectory cross-sections.</figcaption>
     </figure>
   </section>
   <section id="results" class="dark">

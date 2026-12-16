@@ -56,3 +56,6 @@ details p { margin-top:12px }
   .actions { font-size:1rem }
   .overview figcaption { padding:12px; font-size:.86rem }
 }
+#requirements { border-top:1px solid #ced9d5 }
+#requirements figcaption { margin-top:12px; color:#425961; font-size:1rem }
+@media(max-width:550px) { nav { justify-content:flex-start; column-gap:18px } }
