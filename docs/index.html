@@ -14,20 +14,23 @@
 </header>
 <main>
   <section class="dark" id="demo">
+    <video id="backdrop" autoplay muted loop playsinline poster="assets/orbit.jpg" aria-hidden="true" src="assets/vessel-focus.mp4"></video>
     <div class="wrap hero">
-      <div>
+      <div class="intro">
         <span class="label">Ultrasound localisation microscopy</span>
-        <h1>Explore blood vessels in 3D.</h1>
-        <p>ULMvis helps ultrasound researchers follow individual microbubbles, compare their speeds and see how vessels branch in three dimensions.</p>
-        <div class="actions"><a class="button" href="#features">Explore the viewer</a><a href="#guide">Quick start</a></div>
+        <h1>Explore blood<br>vessels in 3D.</h1>
+        <p>Follow individual microbubbles, compare their speeds and trace the branches of a vascular network with ULMvis.</p>
+        <div class="actions"><button id="watch" class="button">Watch full video</button><a href="#features">Explore features</a></div>
       </div>
-      <figure>
-        <video autoplay muted loop controls playsinline poster="assets/focus.jpg" aria-label="A rotating network of blue and gold microbubble tracks, followed by a close-up">
-          <source src="assets/vessel-focus.mp4" type="video/mp4">
-        </video>
-        <figcaption class="meta"><span>Vessel focus · Simulated playback · 15 s</span><a href="assets/vessel-focus.mp4" download>Download MP4</a></figcaption>
-      </figure>
+      <div class="cinema">
+        <span>Vessel focus · Simulated playback · 15 s</span>
+        <button id="toggle" aria-controls="backdrop">Pause</button>
+      </div>
     </div>
+    <dialog aria-label="Vessel focus video">
+      <div class="cinema"><a href="assets/vessel-focus.mp4" download>Download MP4</a><button id="close-film">Close</button></div>
+      <video controls playsinline muted loop preload="none" src="assets/vessel-focus.mp4" aria-label="Rotating network of microbubble tracks and close-up"></video>
+    </dialog>
   </section>
   <section id="results" class="wrap">
     <span class="label">Our results</span>
@@ -128,6 +131,34 @@
 </main>
 <footer class="wrap"><strong>ULMvis</strong><a href="#home">Back to top</a></footer>
 <script>
+  const backdrop = document.querySelector('#backdrop');
+  const toggle = document.querySelector('#toggle');
+  const dialog = document.querySelector('dialog');
+  const film = dialog.querySelector('video');
+  let resumeBackground = false;
+
+  function updatePlayback() {
+    toggle.textContent = backdrop.paused ? 'Play' : 'Pause';
+  }
+  backdrop.addEventListener('play', updatePlayback);
+  backdrop.addEventListener('pause', updatePlayback);
+  updatePlayback();
+  toggle.addEventListener('click', () => {
+    if (backdrop.paused) backdrop.play().catch(updatePlayback);
+    else backdrop.pause();
+  });
+  document.querySelector('#watch').addEventListener('click', () => {
+    resumeBackground = !backdrop.paused;
+    backdrop.pause();
+    dialog.showModal();
+    film.currentTime = 0;
+    film.play().catch(() => film.focus());
+  });
+  document.querySelector('#close-film').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    film.pause();
+    if (resumeBackground) backdrop.play().catch(updatePlayback);
+  });
   const buttons = document.querySelectorAll('.choices button');
   function showFeature(key) {
     for (const button of buttons) {
