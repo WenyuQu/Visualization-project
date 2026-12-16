@@ -1,49 +1,84 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ULMvis · Ultrasound vessel explorer</title>
-<style>
-* { box-sizing: border-box }
-:root { color-scheme: light; font: 100%/1.55 "Inter","Segoe UI",sans-serif; color:#182b32; background:#f6f8f7 }
-body { margin:0 }
-.wrap { width:min(1200px,90%); margin:auto }
-header,.brand,nav,figcaption { display:flex; align-items:center }
-header { justify-content:space-between; padding:22px 0; border-bottom:1px solid #c9d2cf }
-.brand { gap:.65rem; font-size:1.6rem; font-weight:750; letter-spacing:-.07em }
-.symbol { width:30px; height:30px; border-radius:50%; background:repeating-radial-gradient(ellipse at 20% 90%,#164946 0 3px,transparent 4px 6px); transform:rotate(-20deg) }
-nav { gap:1.5rem }
-a { color:inherit; text-underline-offset:4px }
-.hero { display:grid; grid-template-columns:1fr 1.05fr; gap:5%; align-items:center; padding:clamp(44px,7vw,94px) 0 }
-.label { color:#376661; font-weight:650; font-size:.92rem }
-h1 { font-size:clamp(3.1rem,5.6vw,5.5rem); line-height:1.01; letter-spacing:-.065em; margin:18px 0 25px }
-.lead { color:#43585e; font-size:1.17rem; max-width:40ch }
-.button { display:inline-block; background:#174f49; color:white; border-radius:6px; padding:12px 22px; font-weight:600; text-decoration:none; margin-top:12px }
-a:focus-visible { outline:3px solid #b46410; outline-offset:4px }
-figure { margin:0; background:#11161f; border-radius:14px; overflow:hidden; color:#fff }
-.crop { aspect-ratio:1.45; overflow:hidden; position:relative }
-.crop img { width:100%; height:100%; object-fit:cover; object-position:center }
-figcaption { padding:13px 18px; border-top:1px solid #38424a; justify-content:space-between; gap:.5rem; color:#e4ece9; font-size:.9rem }
-section { scroll-margin-top:24px }
-.guide { padding:32px 0 55px; border-top:1px solid #c9d2cf }
-h2 { font-size:clamp(1.8rem,3vw,2.5rem); line-height:1.1; letter-spacing:-.045em; margin:0 0 24px }
-.columns { display:grid; grid-template-columns:repeat(3,1fr); gap:3% }
-h3 { margin:0 0 5px; font-size:1.1rem }
-.columns p { margin:0; max-width:37ch; color:#43585e }
-@media(max-width:740px){.hero,.columns{grid-template-columns:1fr; gap:25px} nav{gap:.75rem} header{padding:15px 0} .hero{padding:36px 0} }
-</style>
-<body><div class="wrap">
-<header><span class="brand"><span class="symbol" aria-hidden="true"></span>ULMvis</span><nav aria-label="Main navigation"><a href="#example">Example</a><a href="#guide">Quick guide</a></nav></header>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ULMvis | Explore blood vessels in 3D</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body id="home">
+<header class="wrap">
+  <a class="brand" href="#home"><i aria-hidden="true"></i>ULMvis</a>
+  <nav aria-label="Main"><a href="#results">Our renders</a><a href="#features">Features</a><a href="#guide">Quick start</a><a href="#about">About</a></nav>
+  <a class="button" href="#download">Download</a>
+</header>
 <main>
-<section class="hero" aria-labelledby="headline">
-<div><span class="label">Ultrasound localization microscopy</span>
-<h1 id="headline">Explore blood vessels in 3D.</h1>
-<p class="lead">ULMvis helps ultrasound researchers see how the paths of tiny bubbles trace a vessel. Open a set of tracks and inspect the vessel surface they reveal.</p>
-<a class="button" href="#guide">Explore the workflow</a></div>
-<figure id="example"><div class="crop"><img src="assets/track-overview.png" alt="Blue, violet and amber points trace branching vessels in a simulated animation frame."></div><figcaption><span>Microbubble tracks</span><span>Simulation preview</span></figcaption></figure>
-</section>
-<section class="guide" id="guide"><h2>From tracks to a vessel surface</h2>
-<div class="columns"><div><h3>Load your tracks</h3><p>Select the folder containing your MAT files to bring the recorded bubble positions into the viewer.</p></div>
-<div><h3>Compare the layers</h3><p>Show the sampled tracks and adjust the surface opacity to see where the paths sit inside the reconstruction.</p></div>
-<div><h3>Choose a view</h3><p>Switch between 3D and the XY, XZ or YZ view, then save the image you want to share.</p></div></div>
-</section></main></div></body></html>
+  <section class="hero wrap">
+    <div>
+      <span class="label">Ultrasound localization microscopy</span>
+      <h1>Explore blood vessels in 3D.</h1>
+      <p>When tiny bubbles move through blood vessels, ultrasound can track their paths. ULMvis helps researchers see where those paths overlap, follow a branch and inspect individual bubbles.</p>
+      <div class="actions"><a class="button" href="#results">Watch the 15s demo</a><a href="#guide">Get started</a></div>
+    </div>
+    <figure class="overview">
+      <img src="assets/track-overview.png" alt="Blue, pink and gold points tracing a network of vessels">
+      <figcaption>Microbubble tracks <span>Simulated playback</span></figcaption>
+    </figure>
+  </section>
+  <section id="results" class="dark">
+    <div class="wrap">
+      <span class="label">Our renders</span>
+      <h2>Follow a branch into the network</h2>
+      <p>Watch our Vessel focus render turn through the volume and move in close. Look for the fine branches that become visible as the larger vessels move apart in the view.</p>
+      <video controls playsinline preload="metadata" poster="assets/focus.jpg" aria-label="Silent 15-second rotation and close-up of microbubble tracks">
+        <source src="assets/vessel-focus.mp4" type="video/mp4">
+      </video>
+      <div class="meta"><span>Vessel focus · GPU rendering · 15 s</span><a href="assets/vessel-focus.mp4" download>Download MP4</a></div>
+      <div class="frames">
+        <figure><a href="assets/orbit.jpg"><img loading="lazy" src="assets/orbit.jpg" alt="The whole network seen from an oblique angle"></a>
+          <figcaption><strong>Whole volume · 3 s</strong>See how the larger vessels curve around the network.</figcaption></figure>
+        <figure><a href="assets/focus.jpg"><img loading="lazy" src="assets/focus.jpg" alt="Fine blue and gold paths branching across the field"></a>
+          <figcaption><strong>Closer view · 8 s</strong>Trace smaller paths between the main branches.</figcaption></figure>
+      </div>
+      <p class="note">The animation illustrates motion along recorded paths. Timing across recordings is unverified, so the clip cannot establish that two bubbles passed a point at the same instant.</p>
+    </div>
+  </section>
+  <section id="features" class="wrap split">
+    <div><span class="label">Viewer features</span><h2>Questions you can explore</h2></div>
+    <div>
+      <article><h3>Do these vessels cross?</h3><p>Drag to rotate the network. Two paths that appear to meet from one angle may separate when you look from the side, as in the opening rotation above.</p></article>
+      <article><h3>Where does one bubble go?</h3><p>Choose Microbubble close-up, click a bubble to focus on it and pause playback. Use the arrow keys to follow the path one frame at a time.</p></article>
+      <article><h3>Which tracks are faster?</h3><p>Select Track speed to colour each run by its median speed. Read the colour scale in the viewer to compare paths within the same recording.</p><a href="assets/track-overview.png">See the full speed map and scale</a></article>
+    </div>
+  </section>
+  <section id="download" class="tint">
+    <div class="wrap split">
+      <div>
+        <span class="label">Download</span><h2>3D Microbubble Viewer</h2>
+        <p>Windows x64 · Portable ZIP</p>
+        <p>The viewer includes Python and its rendering tools. Bring your own track files or use the sample below. Sign in to GitHub with a team-authorised account to access the files.</p>
+        <a class="button" href="https://github.com/WenyuQu/Visualization-project/releases/download/microbubble-viewer-2026.11.29-gpu-py314/MicrobubbleViewer_SelectedMAT_GPU_Py314.zip">Download for Windows</a>
+        <p><a href="https://github.com/WenyuQu/Visualization-project/releases/tag/microbubble-viewer-2026.11.29-gpu-py314">View release details</a></p>
+      </div>
+      <div id="guide">
+        <h2>Quick start</h2>
+        <ol>
+          <li><strong>Open the viewer</strong>Right-click the ZIP, choose Extract All and open the extracted folder. Double-click <code>START_VIEWER.cmd</code>.</li>
+          <li><strong>Choose one recording</strong>For a first run, download <code>tracks.zip</code> from the <a href="https://zenodo.org/records/10204813">sample dataset</a> and extract it. In the viewer, select Add files… and choose <code>tracks_001.mat</code>. Tick the file and click Open.</li>
+          <li><strong>Find a vessel</strong>Once the coloured tracks appear, select Vessel focus under Style. Drag to rotate, scroll to zoom and press Space to play or pause.</li>
+        </ol>
+        <details><summary>What if the viewer opens without tracks?</summary><p>Click MAT files… and check that a file is ticked. Select the extracted MAT file, then click Open. For your own data, check the <a href="https://github.com/WenyuQu/Visualization-project/blob/main/rendering/rat_brain_viewer/README.md">supported file formats</a>.</p></details>
+        <details><summary>Looking for ULM App 2.0.1?</summary><p><a href="https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.0.1/ULM_App2.0.1.zip">Download ULM App 2.0.1</a> and follow its <a href="https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.0.1/ULM_App2.0.1_User_Guide.pdf">illustrated user guide (PDF)</a>.</p></details>
+      </div>
+    </div>
+  </section>
+  <section id="about" class="wrap split">
+    <div><span class="label">About ULMvis</span><h2>Why the angle matters</h2></div>
+    <div><p>Our bioengineering project team built ULMvis for researchers working with ultrasound localization microscopy. A single image flattens depth. Rotating the same tracks lets a researcher check a suspected crossing without preparing a new figure for every angle.</p>
+    <p>The viewer runs locally and reuses processed data when you reopen the same selection. Our team keeps the source, setup instructions and test suite together so future contributors can check changes against existing workflows.</p>
+    <a href="https://github.com/WenyuQu/Visualization-project">Project on GitHub</a></div>
+  </section>
+</main>
+<footer class="wrap"><strong>ULMvis</strong><a href="#home">Back to top</a></footer>
+</body>
+</html>
