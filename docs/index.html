@@ -9,70 +9,87 @@
 <body id="home">
 <header class="wrap">
   <a class="brand" href="#home"><i aria-hidden="true"></i>ULMvis</a>
-  <nav aria-label="Main"><a href="#requirements">Requirements</a><a href="#results">Renders</a><a href="#features">Features</a><a href="#guide">Quick start</a><a href="#about">About</a></nav>
+  <nav aria-label="Main"><a href="#results">Results</a><a href="#requirements">Requirements</a><a href="#features">Features</a><a href="#impact">Impact</a><a href="#about">About</a></nav>
   <a class="button" href="#download">Download</a>
 </header>
 <main>
-  <section class="hero wrap">
-    <div>
-      <span class="label">Ultrasound localization microscopy</span>
-      <h1>Explore blood vessels in 3D.</h1>
-      <p>When tiny bubbles move through blood vessels, ultrasound can track their paths. ULMvis helps researchers see where those paths overlap, follow a branch and inspect individual bubbles.</p>
-      <div class="actions"><a class="button" href="#results">Watch the 15s demo</a><a href="#guide">Get started</a></div>
-    </div>
-    <figure class="overview">
-      <img src="assets/track-overview.png" alt="Blue, pink and gold points tracing a network of vessels">
-      <figcaption>Microbubble tracks <span>Simulated playback</span></figcaption>
-    </figure>
-  </section>
-  <section id="requirements" class="wrap split">
-    <div>
-      <span class="label">Customer requirements</span>
-      <h2>What researchers asked us to do</h2>
-      <article>
-        <h3>Make vessel reconstruction more reliable</h3>
-        <p>How closely does the estimated vessel wall follow the actual boundary? We tested two methods on a simulated Y-shaped vessel whose dimensions we know.</p>
-        <p>One method identifies vessels from a map of bubble speeds. The other estimates the shape from cross-sections of the bubble paths. The dark outline shows the known boundary. Green shows each estimate.</p>
-        <p>In this example, both methods recover the fork. The cross-section estimate comes closer to the wall along the straight inlet, but gaps remain on both branches. We still need to check how well this holds for other shapes and recordings.</p>
-        <a href="assets/vessel-comparison.png">Inspect the full comparison</a>
-      </article>
-      <article>
-        <h3>Recreate the reference video with our own data</h3>
-        <p>Researchers asked us to reproduce the visual effect of the Physics for Medicine Paris video showing blood flow in 3D over time. Our 15-second render follows microbubble paths from a rotating overview into a close-up.</p>
-        <p>Compare the visible paths and motion in the two clips. The original study used whole-organ imaging. Our demonstration uses recorded tracks with simulated playback.</p>
-        <div class="actions"><a href="#results">Watch our render</a><a href="https://www.linkedin.com/posts/researchers-develop-an-ultrasound-probe-capable-ugcPost-7388883955476754432-siIX/">View the original on LinkedIn</a></div>
-      </article>
-    </div>
-    <figure>
-      <a href="assets/vessel-comparison.png"><img loading="lazy" src="assets/vessel-comparison.png" alt="Two estimates of a Y-shaped vessel. The lower estimate fills more of the known inlet width, while both leave gaps along the branches."></a>
-      <figcaption>Simulated vessel with a known boundary. The upper panel uses speed mapping and the lower panel uses trajectory cross-sections.</figcaption>
-    </figure>
-  </section>
-  <section id="results" class="dark">
-    <div class="wrap">
-      <span class="label">Our renders</span>
-      <h2>Follow a branch into the network</h2>
-      <p>Watch our Vessel focus render turn through the volume and move in close. Look for the fine branches that become visible as the larger vessels move apart in the view.</p>
-      <video controls playsinline preload="metadata" poster="assets/focus.jpg" aria-label="Silent 15-second rotation and close-up of microbubble tracks">
-        <source src="assets/vessel-focus.mp4" type="video/mp4">
-      </video>
-      <div class="meta"><span>Vessel focus · GPU rendering · 15 s</span><a href="assets/vessel-focus.mp4" download>Download MP4</a></div>
-      <div class="frames">
-        <figure><a href="assets/orbit.jpg"><img loading="lazy" src="assets/orbit.jpg" alt="The whole network seen from an oblique angle"></a>
-          <figcaption><strong>Whole volume · 3 s</strong>See how the larger vessels curve around the network.</figcaption></figure>
-        <figure><a href="assets/focus.jpg"><img loading="lazy" src="assets/focus.jpg" alt="Fine blue and gold paths branching across the field"></a>
-          <figcaption><strong>Closer view · 8 s</strong>Trace smaller paths between the main branches.</figcaption></figure>
+  <section class="dark" id="demo">
+    <div class="wrap hero">
+      <div>
+        <span class="label">Ultrasound localisation microscopy</span>
+        <h1>Explore blood vessels in 3D.</h1>
+        <p>ULMvis helps ultrasound researchers follow individual microbubbles, compare their speeds and see how vessels branch in three dimensions.</p>
+        <div class="actions"><a class="button" href="#features">Explore the viewer</a><a href="#guide">Quick start</a></div>
       </div>
-      <p class="note">The animation illustrates motion along recorded paths. Timing across recordings is unverified, so the clip cannot establish that two bubbles passed a point at the same instant.</p>
+      <figure>
+        <video autoplay muted loop controls playsinline poster="assets/focus.jpg" aria-label="A rotating network of blue and gold microbubble tracks, followed by a close-up">
+          <source src="assets/vessel-focus.mp4" type="video/mp4">
+        </video>
+        <figcaption class="meta"><span>Vessel focus · Simulated playback · 15 s</span><a href="assets/vessel-focus.mp4" download>Download MP4</a></figcaption>
+      </figure>
     </div>
   </section>
-  <section id="features" class="wrap split">
-    <div><span class="label">Viewer features</span><h2>Questions you can explore</h2></div>
-    <div>
-      <article><h3>Do these vessels cross?</h3><p>Drag to rotate the network. Two paths that appear to meet from one angle may separate when you look from the side, as in the opening rotation above.</p></article>
-      <article><h3>Where does one bubble go?</h3><p>Choose Microbubble close-up, click a bubble to focus on it and pause playback. Use the arrow keys to follow the path one frame at a time.</p></article>
-      <article><h3>Which tracks are faster?</h3><p>Select Track speed to colour each run by its median speed. Read the colour scale in the viewer to compare paths within the same recording.</p><a href="assets/track-overview.png">See the full speed map and scale</a></article>
+  <section id="results" class="wrap">
+    <span class="label">Our results</span>
+    <h2>From a whole network to one branch</h2>
+    <div class="frames">
+      <figure><a href="assets/orbit.jpg"><img src="assets/orbit.jpg" alt="Blue and gold microbubble paths across the volume"></a>
+        <figcaption><strong>Whole volume · 3 s</strong>Follow the long arcs of the larger vessels across the field.</figcaption></figure>
+      <figure><a href="assets/focus.jpg"><img src="assets/focus.jpg" alt="A close view of fine paths between major vessels"></a>
+        <figcaption><strong>Closer view · 8 s</strong>Look for the smaller branches between the brighter paths.</figcaption></figure>
     </div>
+    <p class="note">Our GPU render animates recorded paths. Timing across recordings is unverified, so the clip cannot establish whether two bubbles passed a point simultaneously.</p>
+  </section>
+  <section id="requirements" class="wrap">
+    <span class="label">Customer requirements</span>
+    <h2>What researchers need to see</h2>
+    <div class="needs">
+      <strong>Customer need</strong><strong>Our solution</strong><strong>Evidence</strong>
+      <h3>Reliable vessel boundaries</h3>
+      <p>We compared speed mapping and trajectory cross-sections against a simulated vessel with a known outline. Both recover the fork. Cross-sections follow the inlet more closely, but gaps remain along both branches.</p>
+      <a href="assets/vessel-comparison.png">Compare both estimates</a>
+      <h3>Recreate the reference visualisation</h3>
+      <p>We used our own render to show motion in 3D over time, moving from a rotating overview into a close-up.</p>
+      <div><a href="https://www.linkedin.com/posts/researchers-develop-an-ultrasound-probe-capable-ugcPost-7388883955476754432-siIX/">Original video</a><br><a href="#demo">Our render</a></div>
+      <h3>Inspect crossings in 3D</h3>
+      <p>Rotate the view to check whether paths that overlap from one angle separate from another.</p>
+      <a href="#results">View two perspectives</a>
+      <h3>Follow one microbubble</h3>
+      <p>Click a bubble to focus, press Space to pause and step through consecutive frames with the arrow keys.</p>
+      <a href="#features" data-show="tracking">See a close-up</a>
+      <h3>Compare speeds across vessels</h3>
+      <p>Track speed colours each run by its median speed. Use the same scale to compare paths in a recording.</p>
+      <a href="assets/track-overview.png">Inspect the speed scale</a>
+    </div>
+  </section>
+  <section id="features" class="dark">
+    <div class="wrap">
+      <span class="label">Viewer features</span>
+      <h2>Inside ULMvis</h2>
+      <div class="showcase">
+        <div class="choices" role="group" aria-label="Feature previews">
+          <button data-key="explore" aria-pressed="true">3D exploration</button>
+          <button data-key="reconstruct">Vessel reconstruction</button>
+          <button data-key="tracking">Microbubble tracking</button>
+          <button data-key="velocity">Velocity mapping</button>
+          <button data-key="styles">Rendering styles</button>
+          <button data-key="export">Playback &amp; export</button>
+        </div>
+        <div aria-live="polite">
+          <figure id="explore"><img src="assets/orbit.jpg" alt="Overview of the reconstructed network"><figcaption>Drag to rotate, scroll to zoom and hold Shift while dragging to pan across the volume.</figcaption></figure>
+          <figure id="reconstruct" hidden><img src="assets/vessel-comparison.png" alt="Two reconstructions against a known Y-shaped boundary"><figcaption>Compare the green estimates with the black reference outline. The upper plot uses a speed map and the lower plot uses trajectory cross-sections. <a href="assets/vessel-comparison.png">Enlarge the plots</a></figcaption></figure>
+          <figure id="tracking" hidden><img src="assets/stable_closeup.png" alt="Individual coloured microbubbles along a curved path"><figcaption>In Microbubble close-up, click a bright point to centre the view on that bubble. Pause and step through the recording to inspect its path.</figcaption></figure>
+          <figure id="velocity" hidden><img src="assets/track-overview.png" alt="Speed map with a blue to yellow scale in millimetres per second"><figcaption>Blue tracks are slower and yellow tracks faster on this map. <a href="assets/track-overview.png">Read the full scale</a></figcaption></figure>
+          <figure id="styles" hidden><img src="assets/focus.jpg" alt="Blue and gold trails rendered with Vessel focus"><figcaption>Vessel focus, shown here, highlights the network of trails. Switch to Microbubble close-up to inspect individual points, or try Crisp, Side lighting and Original soft light.</figcaption></figure>
+          <figure id="export" hidden><video muted loop controls playsinline preload="none" poster="assets/orbit.jpg" aria-label="Example MP4 exported from the project" src="assets/vessel-focus.mp4"></video><figcaption>Try pausing and scrubbing through this export. The project’s export tools save single frames as PNGs and sequences as MP4s. <a href="assets/vessel-focus.mp4" download>Save this clip</a></figcaption></figure>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="impact" class="wrap split">
+    <div><span class="label">Innovation &amp; impact</span><h2>Check what a flat image hides</h2></div>
+    <div><p>Two vessels can appear to meet in a single projection. Researchers can rotate the same recording, inspect a bubble at the crossing and compare speeds without preparing a new figure for each angle.</p>
+    <p>The viewer reuses processed data when a selection is reopened. Our team keeps the source, setup instructions and tests together so future contributors can check changes against existing workflows.</p></div>
   </section>
   <section id="download" class="tint">
     <div class="wrap split">
@@ -96,12 +113,39 @@
     </div>
   </section>
   <section id="about" class="wrap split">
-    <div><span class="label">About ULMvis</span><h2>Why the angle matters</h2></div>
-    <div><p>Our bioengineering project team built ULMvis for researchers working with ultrasound localization microscopy. A single image flattens depth. Rotating the same tracks lets a researcher check a suspected crossing without preparing a new figure for every angle.</p>
-    <p>The viewer runs locally and reuses processed data when you reopen the same selection. Our team keeps the source, setup instructions and test suite together so future contributors can check changes against existing workflows.</p>
-    <a href="https://github.com/WenyuQu/Visualization-project">Project on GitHub</a></div>
+    <div><span class="label">About us</span><h2>The people behind ULMvis</h2>
+      <p>Our bioengineering student team works on vessel reconstruction, GPU rendering and the desktop tools researchers use to inspect ultrasound data.</p>
+      <a href="https://github.com/WenyuQu/Visualization-project">Project on GitHub</a>
+    </div>
+    <div>
+      <h3>Our research customers</h3>
+      <p>The researchers asked for more reliable vessel boundaries and a visualisation inspired by the whole-organ imaging video from Physics for Medicine Paris. Those requests shaped our vessel benchmark and 3D playback demo.</p>
+      <h3>What comes next</h3>
+      <p>We plan to test more vessel shapes and measure how gaps in the recorded tracks affect estimated widths.</p>
+      <details><summary>Data and visualisation credits</summary><p>We rendered the speed map and microbubble close-up from <a href="https://doi.org/10.5281/zenodo.10204813">rat-brain tracks by Chavignon et al. (2023)</a>, sampled and coloured for display under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p></details>
+    </div>
   </section>
 </main>
 <footer class="wrap"><strong>ULMvis</strong><a href="#home">Back to top</a></footer>
+<script>
+  const buttons = document.querySelectorAll('.choices button');
+  function showFeature(key) {
+    for (const button of buttons) {
+      const panel = document.getElementById(button.dataset.key);
+      const active = button.dataset.key === key;
+      button.setAttribute('aria-pressed', String(active));
+      panel.hidden = !active;
+      const video = panel.querySelector('video');
+      if (video && !active) video.pause();
+    }
+  }
+  for (const button of buttons) {
+    button.addEventListener('click', () => showFeature(button.dataset.key));
+  }
+  document.querySelector('[data-show]').addEventListener('click', event => {
+    showFeature(event.currentTarget.dataset.show);
+  });
+  showFeature('explore');
+</script>
 </body>
 </html>
