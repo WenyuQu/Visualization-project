@@ -15,17 +15,22 @@
 <main>
   <section class="dark" id="demo">
     <video id="backdrop" autoplay muted loop playsinline poster="assets/orbit.jpg" aria-hidden="true" src="assets/vessel-focus.mp4"></video>
+    <canvas id="cloud" hidden aria-label="Interactive 3D rat-brain tracks"></canvas>
     <div class="wrap hero">
       <div class="intro">
         <span class="label">Ultrasound localisation microscopy</span>
         <h1>Explore blood<br>vessels in 3D.</h1>
         <p>Follow individual microbubbles, compare their speeds and trace the branches of a vascular network with ULMvis.</p>
-        <div class="actions"><button id="watch" class="button">Watch full video</button><a href="#features">Explore features</a></div>
+        <div class="actions"><button id="explore-cloud" class="button" hidden>Explore 3D</button><button id="watch">Watch full video</button></div>
       </div>
       <div class="cinema">
-        <span>Vessel focus · Simulated playback · 15 s</span>
+        <span id="scene-caption">Vessel focus · Simulated playback · 15 s</span>
         <button id="toggle" aria-controls="backdrop">Pause</button>
       </div>
+    </div>
+    <div id="cloud-tools" hidden>
+      <span>Drag to rotate · Scroll or pinch to zoom</span>
+      <div><button id="reset-view">Reset view</button><button id="exit-view">Exit 3D</button></div>
     </div>
     <dialog aria-label="Vessel focus video">
       <div class="cinema"><a href="assets/vessel-focus.mp4" download>Download MP4</a><button id="close-film">Close</button></div>
@@ -125,7 +130,7 @@
       <p>The researchers asked for more reliable vessel boundaries and a visualisation inspired by the whole-organ imaging video from Physics for Medicine Paris. Those requests shaped our vessel benchmark and 3D playback demo.</p>
       <h3>What comes next</h3>
       <p>We plan to test more vessel shapes and measure how gaps in the recorded tracks affect estimated widths.</p>
-      <details><summary>Data and visualisation credits</summary><p>We rendered the speed map and microbubble close-up from <a href="https://doi.org/10.5281/zenodo.10204813">rat-brain tracks by Chavignon et al. (2023)</a>, sampled and coloured for display under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p></details>
+      <details><summary>Data and visualisation credits</summary><p>We rendered the interactive 3D view, speed map and microbubble close-up from <a href="https://doi.org/10.5281/zenodo.10204813">rat-brain tracks by Chavignon et al. (2023)</a>, sampled and coloured for display under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p></details>
     </div>
   </section>
 </main>
@@ -178,5 +183,7 @@
   });
   showFeature('explore');
 </script>
+<script src="assets/cloud.js"></script>
+<script src="cloud-view.js"></script>
 </body>
 </html>
