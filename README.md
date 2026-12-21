@@ -54,7 +54,7 @@ The 2.1 Windows release passed **310 tests**. Look for **27 tests** followed by 
 For a fresh Windows build and all **319 tests**, use [ULM_App2.1.1](https://github.com/WenyuQu/Visualization-project/tree/ULM_App2.1.1). This tag adds clearer build errors and nine tests for failed builds. The Windows ZIP supplies the runtime, native libraries and user guide. The default branch contains the modular Python package.
 
 1. On Windows x64, install Git and Python 3.14 with the `py` launcher. Sign in to GitHub with access to this repository.
-2. Save [ULM_App2.1.zip](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.1/ULM_App2.1.zip) in a new, short local folder. Leave it zipped. Open PowerShell there, even if you already cloned `main`.
+2. Save [ULM_App2.1.zip](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.1/ULM_App2.1.zip) in a new, writable local folder, for example `D:\ULM`. Keep the folder path short because some Qt filenames are long. Leave the ZIP unopened. Open PowerShell there, even if you already cloned `main`.
 3. Paste the whole block. It stops at the first failed command. PowerShell prints **ULM_App2.1.1** before assembly. A *detached HEAD* message is normal for a tag.
 
 ```powershell
@@ -79,6 +79,7 @@ The builder verifies the ZIP checksum and takes the Windows binaries and guide f
 | Symptom | What to do |
 | --- | --- |
 | The builder cannot find or verify the ZIP | Check the filename and working folder. Download **ULM_App2.1.zip** from the [2.1 release](https://github.com/WenyuQu/Visualization-project/releases/tag/ULM_App2.1). Retry from a fresh folder. Verify the [SHA-256](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1.1/apps/ULM_App2.1/README.md#verify-the-windows-download). |
+| The builder reports `Cannot access` with a long Qt path | Use a shorter local folder such as `D:\ULM`. Copy the ZIP there, open PowerShell in that folder and repeat the block. |
 | A source or build folder already exists | Keep your previous files. Copy the ZIP into a new folder and run the block there. |
 | A MAT file fails to load | Open **Show details** for the file, track and point where available. Correct a copy of the input and start a new run. Keep the original file intact. |
 | Processing stops or storage runs out | Restore access or free space, then choose **Continue** under **Previous runs**. Completed stages are kept. |
