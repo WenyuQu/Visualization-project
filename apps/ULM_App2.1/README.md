@@ -1,8 +1,8 @@
-# ULM App 2.1 for Windows
+# ULM App 2.1.1 for Windows
 
 [Windows x64 ZIP](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.1/ULM_App2.1.zip) · [English user guide](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.1/ULM_App2.1_User_Guide.pdf) · [Release notes](https://github.com/WenyuQu/Visualization-project/releases/tag/ULM_App2.1)
 
-Download the Windows ZIP for the ready-to-run app. To use a Git checkout, see [Build and test the checked-out Windows source](#build-and-test-the-checked-out-windows-source).
+For the corrected 2.1.1 build script and all 319 tests, use [Build and test the checked-out Windows source](#build-and-test-the-checked-out-windows-source). The ready-to-run ZIP and desktop controls are unchanged from 2.1.
 
 Press **F8** to switch between **Standard** and **Lite** in the 3D viewer. Choose Lite if playback or camera movement feels slow. Right-click a bubble to see its full recorded path in white. Close Track Inspector to clear the path and ring.
 
@@ -169,7 +169,7 @@ Dataset: Chavignon, Heiles, Hingot, Orset, Vivien and Couture (2023), *Deep and 
 
 ## Build and test the checked-out Windows source
 
-Follow [Build from source](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1-build1/README.md#build-from-source) for the complete PowerShell commands. They clone **ULM_App2.1-build1**, verify the original Windows ZIP, assemble the app in a new folder and run the nine builder tests plus the 310 app tests. Use this tag for the corrected build script. The automatic source archives on the original 2.1 release still contain the earlier script.
+Follow [Build from source](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1.1/README.md#build-from-source) for the complete PowerShell commands. They clone **ULM_App2.1.1**, verify the original Windows ZIP, assemble the app in a new folder and run the nine builder tests plus the 310 app tests. Use this tag for the corrected build script. The automatic source archives on the original 2.1 release still contain the earlier script.
 
 The [Windows desktop workflow](../../.github/workflows/desktop.yml) assembles the checked-out app and reports Python line coverage. Subprocesses launched by the workers, native DLLs, shaders and manual viewer checks are outside the coverage measurement. Local tests do not require a coverage package.
 
