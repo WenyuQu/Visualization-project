@@ -14,7 +14,7 @@ DOCS={"architecture.md","developer_guide.md","dataset_guide.md","rendering_guide
 # 中文说明：仅加入可共享的 macOS 文档；机器路径、日志及媒体仍由原排除规则保留在本地。
 DOCS.update({"macos_guide.md", "macos_validation.md"})
 DOCS.update({"fittedflow_guide.md", "app_guide.md"})
-SCRIPTS={"audit_release.py","check_package.py","release_policy.py","validate_modular_gui.py","validate_modular_regression.py"}
+SCRIPTS={"assemble_desktop.py","audit_release.py","check_package.py","release_policy.py","validate_modular_gui.py","validate_modular_regression.py"}
 DENIED_SUFFIXES={".pyc",".pyo",".npz",".npy",".mat",".zip",".mp4",".h5",".hdf5",".vtu",".vtp",".log",".crdownload",".pem",".key",".pfx"}
 
 
@@ -25,7 +25,7 @@ RAT_BRAIN_SOURCE_SUFFIXES = {".py", ".cpp", ".h", ".hlsl"}
 
 
 # The Windows app is a versioned source snapshot. Runtime libraries ship only as release assets.
-WINDOWS_APP = Path("apps/ULM_App2.0.1")
+WINDOWS_APP = Path("apps/ULM_App2.1")
 WINDOWS_APP_FILES = {
     "AUTO_TOUR.md",
     "DIRECTION_MAPS.md",
@@ -39,6 +39,7 @@ WINDOWS_APP_FILES = {
     "README.txt",
     "START_ULM_APP.cmd",
     "pyproject.toml",
+    "run_tests.py",
     "reconstruction/jerman_vesselvio/.gitattributes",
     "reconstruction/jerman_vesselvio/README.md",
     "reconstruction/jerman_vesselvio/SHA256SUMS.txt",

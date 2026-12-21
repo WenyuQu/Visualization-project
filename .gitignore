@@ -29,6 +29,7 @@
 !/scripts/audit_release.py
 !/scripts/check_package.py
 !/scripts/release_policy.py
+!/scripts/assemble_desktop.py
 !/scripts/validate_modular_gui.py
 !/scripts/validate_modular_regression.py
 !/docs/
@@ -119,12 +120,12 @@ outputs/
 !/reconstruction/jerman_vesselvio/third_party/VesselVio/library/
 !/reconstruction/jerman_vesselvio/third_party/VesselVio/library/*.py
 
-# Source snapshot for the Windows ULM_App2.0.1 release.
+# Source snapshot for the Windows ULM_App2.1 release.
 !/apps/
 /apps/*
-!/apps/ULM_App2.0.1/
-/apps/ULM_App2.0.1/runtime/
-/apps/ULM_App2.0.1/workspace/
-/apps/ULM_App2.0.1/**/.venv*/
-/apps/ULM_App2.0.1/**/*.dll
-/apps/ULM_App2.0.1/**/*.exe
+!/apps/ULM_App2.1/
+/apps/ULM_App2.1/runtime/
+/apps/ULM_App2.1/workspace/
+/apps/ULM_App2.1/**/.venv*/
+/apps/ULM_App2.1/**/*.dll
+/apps/ULM_App2.1/**/*.exe
