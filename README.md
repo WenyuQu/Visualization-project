@@ -1,6 +1,8 @@
-# ULM App 2.1
+# ULM App 2.1.1
 
-[**Download for Windows x64**](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.1/ULM_App2.1.zip) (731 MiB) · [User guide (PDF)](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.1/ULM_App2.1_User_Guide.pdf) · [Release notes](https://github.com/WenyuQu/Visualization-project/releases/tag/ULM_App2.1) · [2.1 source](https://github.com/WenyuQu/Visualization-project/tree/ULM_App2.1/apps/ULM_App2.1)
+**[Build and test 2.1.1 from source](#build-from-source)** to use the corrected Windows build script and run all 319 tests. The portable download still runs the same 2.1 desktop app.
+
+[**Download the 2.1 Windows x64 ZIP**](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.1/ULM_App2.1.zip) (731 MiB) · [User guide (PDF)](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.1/ULM_App2.1_User_Guide.pdf) · [Release notes](https://github.com/WenyuQu/Visualization-project/releases/tag/ULM_App2.1) · [2.1.1 source and builder](https://github.com/WenyuQu/Visualization-project/tree/ULM_App2.1.1)
 
 ULMvis visualises ultrasound localisation microscopy (ULM) recordings. Load microbubble tracks from MATLAB files, follow a bubble through a vessel and compare its path with a reconstructed 3D surface.
 
@@ -35,11 +37,11 @@ For your own recordings, select up to 168 MAT files. **Render only** opens the m
 | Measure a distance | Choose **Measure distance**, then right-click two points. The default measurement is projected onto the viewing plane. |
 | Save a result | Use **Save image…** for a PNG or TIFF, **Export film…** for an MP4, or **Ctrl+S** for a project. Keep the run cache with the project. |
 
-[Detailed controls and input formats](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1/apps/ULM_App2.1/README.md) · [Direction maps](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1/apps/ULM_App2.1/DIRECTION_MAPS.md) · [Measurements](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1/apps/ULM_App2.1/MEASUREMENT.md) · [Reconstruction plug-ins](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1/apps/ULM_App2.1/reconstruction/plugins/README.md)
+[Detailed controls and input formats](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1.1/apps/ULM_App2.1/README.md) · [Direction maps](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1.1/apps/ULM_App2.1/DIRECTION_MAPS.md) · [Measurements](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1.1/apps/ULM_App2.1/MEASUREMENT.md) · [Reconstruction plug-ins](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1.1/apps/ULM_App2.1/reconstruction/plugins/README.md)
 
 ## Run the tests
 
-Run this command in PowerShell from the extracted or built folder containing **ULM App.exe**. The tests generate temporary synthetic data and run offline.
+For the builder and app tests together, follow [Build from source](#build-from-source). For the app tests alone, run this command in PowerShell from the folder containing **ULM App.exe**. The tests generate temporary synthetic data and run offline.
 
 ```powershell
 .\runtime\python.exe -I -B -X utf8 run_tests.py
@@ -49,25 +51,36 @@ The 2.1 Windows release passed **310 tests**. Look for **27 tests** followed by 
 
 ## Build from source
 
-For the Windows desktop app, clone the **ULM_App2.1** tag. The default branch contains the modular Python package. If you already cloned `main`, use a separate folder for the steps below.
+For a fresh Windows build and all **319 tests**, use [ULM_App2.1.1](https://github.com/WenyuQu/Visualization-project/tree/ULM_App2.1.1). This tag adds clearer build errors and nine tests for failed builds. The Windows ZIP supplies the runtime, native libraries and user guide. The default branch contains the modular Python package.
 
-On Windows x64, install Git and Python 3.14 with the `py` launcher. Sign in to GitHub with repository access. Put the downloaded **ULM_App2.1.zip** in a new local folder and open PowerShell there. Run each command in order, stopping if a step fails.
+1. On Windows x64, install Git and Python 3.14 with the `py` launcher. Sign in to GitHub with access to this repository.
+2. Save [ULM_App2.1.zip](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.1/ULM_App2.1.zip) in a new, writable local folder, for example `D:\ULM`. Keep the folder path short because some Qt filenames are long. Leave the ZIP unopened. Open PowerShell there, even if you already cloned `main`.
+3. Paste the whole block. It stops at the first failed command. PowerShell prints **ULM_App2.1.1** before assembly. A *detached HEAD* message is normal for a tag.
 
 ```powershell
-git clone --depth 1 --branch ULM_App2.1 https://github.com/WenyuQu/Visualization-project.git ULM-2.1-source
-py -3.14 -B .\ULM-2.1-source\scripts\assemble_desktop.py .\ULM_App2.1.zip .\ULM-2.1-build
-Set-Location .\ULM-2.1-build
-.\runtime\python.exe -I -B -X utf8 run_tests.py
+& {
+    git clone --depth 1 --branch ULM_App2.1.1 https://github.com/WenyuQu/Visualization-project.git ULM211-src
+    if ($LASTEXITCODE -ne 0) { return }
+    $sourceTag = git -C .\ULM211-src describe --tags --exact-match HEAD
+    if ($sourceTag -ne 'ULM_App2.1.1') { throw 'Check the source tag and retry in a new folder.' }
+    Write-Output $sourceTag
+    py -3.14 -B .\ULM211-src\scripts\assemble_desktop.py .\ULM_App2.1.zip .\ULM211-app
+    if ($LASTEXITCODE -ne 0) { return }
+    .\ULM211-app\runtime\python.exe -I -B -X utf8 -m pytest -q -p no:cacheprovider .\ULM211-src\tests_modular\test_assemble_desktop.py
+    if ($LASTEXITCODE -ne 0) { return }
+    .\ULM211-app\runtime\python.exe -I -B -X utf8 .\ULM211-app\run_tests.py
+}
 ```
 
-Git’s *detached HEAD* message is expected for a release tag. The builder checks the ZIP’s SHA-256, takes the binary dependencies and guide from the archive, then copies the checked-out source, shaders and tests. Start **ULM App.exe** in **ULM-2.1-build**.
+The builder verifies the ZIP checksum and takes the Windows binaries and guide from it. It copies the source, shaders and tests from the checkout. Expect **9 passed** for the builder, **27 tests** and **OK** for reconstruction, then **283 passed** for the desktop app. Open **ULM App.exe** inside **ULM211-app** to run this build.
 
 ## Troubleshooting
 
 | Symptom | What to do |
 | --- | --- |
-| The builder cannot find or verify the ZIP | Check the filename and working folder. Download **ULM_App2.1.zip** from the [2.1 release](https://github.com/WenyuQu/Visualization-project/releases/tag/ULM_App2.1). Verify the [SHA-256](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1/apps/ULM_App2.1/README.md#verify-the-windows-download). |
-| A build folder already exists | Choose a new output folder for the builder and use that same path in `Set-Location`. |
+| The builder cannot find or verify the ZIP | Check the filename and working folder. Download **ULM_App2.1.zip** from the [2.1 release](https://github.com/WenyuQu/Visualization-project/releases/tag/ULM_App2.1). Retry from a fresh folder. Verify the [SHA-256](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1.1/apps/ULM_App2.1/README.md#verify-the-windows-download). |
+| The builder reports `Cannot access` with a long Qt path | Use a shorter local folder such as `D:\ULM`. Copy the ZIP there, open PowerShell in that folder and repeat the block. |
+| A source or build folder already exists | Keep your previous files. Copy the ZIP into a new folder and run the block there. |
 | A MAT file fails to load | Open **Show details** for the file, track and point where available. Correct a copy of the input and start a new run. Keep the original file intact. |
 | Processing stops or storage runs out | Restore access or free space, then choose **Continue** under **Previous runs**. Completed stages are kept. |
 | Playback is slow | Press **F8** to try **Lite**. It fits the preview within 1920 × 1080. Figures and films retain the requested export dimensions. |
