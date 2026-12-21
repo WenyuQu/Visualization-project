@@ -169,15 +169,7 @@ Dataset: Chavignon, Heiles, Hingot, Orset, Vivien and Couture (2023), *Deep and 
 
 ## Build and test the checked-out Windows source
 
-Use Windows x64 with Python 3.14. Download the 2.1 Windows ZIP linked above to provide the two runtimes, native libraries, executable and illustrated guide. Run these commands in PowerShell from the repository root, adjusting the paths to your computer. Choose a new local build folder.
-
-~~~powershell
-py -3.14 -B scripts\assemble_desktop.py E:\Downloads\ULM_App2.1.zip E:\ULM-build
-Set-Location E:\ULM-build
-.\runtime\python.exe -I -B -X utf8 run_tests.py
-~~~
-
-The builder verifies the ZIP, copies the binary dependencies and guide, and then adds the checked-out source, shaders and tests. It refuses to overwrite an existing folder. Start **ULM App.exe** in the new folder.
+Follow [Build from source](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1-build1/README.md#build-from-source) for the complete PowerShell commands. They clone **ULM_App2.1-build1**, verify the original Windows ZIP, assemble the app in a new folder and run the nine builder tests plus the 310 app tests. Use this tag for the corrected build script. The automatic source archives on the original 2.1 release still contain the earlier script.
 
 The [Windows desktop workflow](../../.github/workflows/desktop.yml) assembles the checked-out app and reports Python line coverage. Subprocesses launched by the workers, native DLLs, shaders and manual viewer checks are outside the coverage measurement. Local tests do not require a coverage package.
 
