@@ -18,6 +18,7 @@ def capture_film(editor):
 
 def restore_film(editor, settings):
     from ulmvis.measured import film
+    from ulmvis.measured.styles import current_look
 
     from .film_scene import Pose
     from .tour_search import automatic
@@ -59,7 +60,7 @@ def restore_film(editor, settings):
             editor.size_box.setCurrentIndex(i)
     for field, val in [
         (editor.speed, plan["rate"]),
-        (editor.style, plan["look"]),
+        (editor.style, current_look(plan["look"])),
         (editor.colour, "direction" if plan["colour"] == "branch" else plan["colour"]),
         (page.first, plan["first"]),
         (page.last, plan["last"]),

@@ -17,6 +17,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from ulmvis.app import pipeline, reconstruction_plugins as plugins
+from ulmvis.app.depth_check import require_depth
 
 
 @dataclass(frozen=True)
@@ -115,6 +116,7 @@ def run_plugin(run: Path) -> None:
     acquisitions = prepare(source, names, value["sl_unit_um"], value["sl_frame_ms"],
                            cache / "decoded_tracks", pipeline.previous_caches(run),
                            default_readers(source, names), blocks)
+    require_depth(acquisitions)
     work = Path(mkdtemp(prefix="plugin_work_", dir=cache))
     job = Job(acquisitions, work)
     job.progress(0, f"Running {spec['id']}")

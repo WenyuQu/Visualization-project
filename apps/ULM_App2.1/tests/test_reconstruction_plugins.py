@@ -94,7 +94,7 @@ def test_builtin_and_render_only_are_independent(tmp_path, folder):
     assert "reconstruction_plugin" not in pipeline.read_run(run)
     assert pipeline.stages(run) == pipeline.STAGES
     assert pipeline.vessel_mesh(run) == run / pipeline.VESSEL_MESH
-    assert Path(pipeline.command(run, "reconstruct")[1]).name == "reconstruct.py"
+    assert [Path(p).name for p in pipeline.command(run, "reconstruct")[1:3]] == ["reconstruct_checked.py", "reconstruct.py"]
     skip = pipeline.create_run(tmp_path, "only", files, vessels=False)
     assert pipeline.vessel_mesh(skip) is None
     assert [s.key for s in pipeline.stages(skip)] == ["prepare", "bubbles"]

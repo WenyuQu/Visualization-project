@@ -269,8 +269,8 @@ class Stage:
 
 STAGES = (
     Stage("prepare", "Prepare selected track files", 2, "tracks/.complete"),
-    Stage("reconstruct", "Reconstruction · Wenyu's Jerman method", 91, JERMAN+"/run.json"),
-    Stage("bubbles", "Measured bubbles · rat-brain viewer's preparation", 7, MEASURED+"/bubbles.json"),
+    Stage("reconstruct", "Reconstruction", 91, JERMAN+"/run.json"),
+    Stage("bubbles", "Measured bubbles", 7, MEASURED+"/bubbles.json"),
 )
 BY_KEY = {stage.key: stage for stage in STAGES}
 _OUTPUTS = {"reconstruct": (JERMAN,), "bubbles": (MEASURED,)}
@@ -291,7 +291,7 @@ def vessel_mesh(run: Path) -> Path | None:
 def stages(run: Path) -> tuple[Stage, ...]:
     value = read_run(run)
     if value.get("planar"):
-        return (BY_KEY["prepare"], Stage("bubbles", "2D tracks · prepare planar playback",
+        return (BY_KEY["prepare"], Stage("bubbles", "2D tracks",
                                          BY_KEY["bubbles"].weight, BY_KEY["bubbles"].marker))
     if spec := value.get("reconstruction_plugin"):
         method = Stage("reconstruct", f"Reconstruction · {spec['id']}",
@@ -356,7 +356,9 @@ def command(run: Path, stage: str) -> list[str]:
             return [str(jerman_python()), "-I", "-B", "-X", "utf8", "-u", str(worker), str(run.resolve())]
         scale = sl_scale(run)
         # Wenyu's command from his README, on this run's track folder.
-        result = [str(jerman_python()), str(jerman_dir()/"reconstruct.py"), str(run/"tracks"), "--out", str(run/JERMAN)]
+        # The wrapper stops flat (2D) files after reading, before any surface is built.
+        checked = Path(__file__).resolve().with_name("reconstruct_checked.py")
+        result = [str(jerman_python()), str(checked), str(jerman_dir()/"reconstruct.py"), str(run/"tracks"), "--out", str(run/JERMAN)]
         cache = run/"cache"/"decoded_tracks"
         result += ["--track-cache", str(cache), "--playback-cache", str(run/"cache/playback_blocks")]
         for previous in previous_caches(run):

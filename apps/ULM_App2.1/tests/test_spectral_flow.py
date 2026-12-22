@@ -45,7 +45,7 @@ def draw(engine, data, speeds=SPEED, heads=None, frame=2, cam=None):
 
 def test_palette_and_existing_default():
     assert LOOKS[0][1] == "studio"
-    assert LOOKS[5:] == (("Spectral flow", "spectral"), ("Cinematic macro", "macro"))
+    assert [look for _, look in LOOKS] == ["studio", "clear", "clean", "macro", "spectral"]
     for speed, colour in [*zip(STOPS, COLOURS), (100., COLOURS[-1]), (np.nan, UNKNOWN)]:
         np.testing.assert_allclose([channel(speed, c) for c in range(3)], colour)
 

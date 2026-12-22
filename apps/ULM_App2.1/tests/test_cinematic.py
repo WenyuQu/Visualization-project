@@ -39,7 +39,7 @@ def scene(folder, n=18):
 
 
 def test_independent_presets():
-    assert LOOKS[0][1] == 'studio' and LOOKS[6] == ('Cinematic macro','macro')
+    assert LOOKS[0] == ('Side lighting','studio') and ('Cinematic','macro') in LOOKS
     assert COLOURS == (('Flow direction','direction'), ('Track speed','speed'))
     assert cinematic.HISTORY == 28
 

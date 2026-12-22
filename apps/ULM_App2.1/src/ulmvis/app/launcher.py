@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDoubleSpinBox, QFileDia
                                QVBoxLayout, QWidget)
 
 from . import pipeline, reconstruction_plugins
+from .depth_check import flat_names, three_columns
 from .quick_guide import APP_VERSION, GuideButton, Step
 from .run_cleanup import DeleteRunJob, use_run
 from .validation import explain, file_size
@@ -146,39 +147,19 @@ class LauncherWindow(QMainWindow):
                 self.workspace = None
         self._set_workspace(self.workspace)
         self.guide_button.steps = (
-            Step(self.add_files_button, "Start with your tracks",
-                 "Use <b>Add files…</b> or <b>Add folder…</b>, then tick the MAT files to include. "
-                 "Already have a run? Open it under <b>Previous runs</b>. "
-                 "Press <b>F1</b> to return to this guide.", placement="below"),
-            Step(self.format_box, "Check the plane, distance and time",
-                 "For <b>2D</b>, choose the coordinate unit and enter the acquisition rate in Hz. "
-                 "Use <b>Render only</b> to open the planar viewer. Each file has its own timeline. "
-                 "For <b>SL_link</b> files, the app uses these values only when a file lacks spacing "
-                 "or frame timing. Check both against your acquisition. Physical tracks keep their own units and times."),
-            Step(self.name_edit, "Name this run",
-                 "Keep the suggested name or enter a new one. The app saves the run in the workspace "
-                 "shown at the top. Use <b>Change workspace…</b> to choose another local folder."),
-            Step(self.start_button, "Include the vessel surface",
-                 "For 3D tracks, <b>Reconstruct and render</b> prepares measured bubbles and builds a vessel surface. "
-                 + ("Choose a <b>Reconstruction</b> method first. " if self.method_box.count() > 1 else "")
-                 + "The viewer starts with the surface hidden. Tick <b>Reconstructed vessels</b> to see it.",
-                 placement="above"),
-            Step(self.render_button, "Explore bubbles on their own",
-                 "<b>Render only</b> opens 2D tracks with an optional map of all frames. "
-                 "In 3D you can inspect bubbles, save views and export films with an automatic close-up.", placement="above"),
-            Step(self.overall, "Follow progress",
-                 "The viewer opens when processing finishes. Click <b>Show details</b> for the log. "
-                 "After cancelling, select the run and choose <b>Continue</b> to resume from the first unfinished stage."),
-            Step(self.open_button, "Reopen a saved result",
-                 "Select a completed run and click <b>Open viewer</b>. The app loads its cache. "
-                 "If a run is missing, check the workspace and click <b>Refresh</b>.", placement="above"),
-            Step(self.tools, "Projects and batch runs",
-                 "Open saved projects in the current workspace, run a batch or manage reconstruction plug-ins. "
-                 "Choose Research guide for the 2.1 controls."),
-            Step(self.delete_button, "Free local disk space",
-                 "Close the run before using <b>Delete</b>. This removes its list entry and playback cache. "
-                 "Original MAT files, exports and final vessel results stay on disk. "
-                 "You will need to prepare the bubbles again.", placement="above"),
+            Step(self.add_files_button, "Choose your data",
+                 "Select one or more track files. Check the spacing and frame time below the list. "
+                 "2D files need a frame rate.", placement="below"),
+            Step(self.start_button, "Start",
+                 "<b>Reconstruct and render</b> builds the vessels, then adds the bubbles (3D only). "
+                 "<b>Render only</b> shows just the bubbles.", placement="above"),
+            Step(self.overall, "Check progress",
+                 "Each step shows whether it is running, done or failed."),
+            Step(self.viewer_button, "Explore",
+                 "The viewer opens by itself. Play the bubbles, rotate the view or change the style."),
+            Step(self.tools, "Saved work",
+                 "Reopen a saved project, or run several datasets in one go. "
+                 "Earlier runs are under <b>Previous runs</b>."),
         )
 
     # --- layout ------------------------------------------------------------------------
@@ -445,6 +426,10 @@ class LauncherWindow(QMainWindow):
     def _selection_changed(self, *_):
         files = self.selected_files()
         n = len(files)
+        looks_2d = [Path(self.file_list.item(i).data(Qt.ItemDataRole.UserRole))
+                    for i in range(self.file_list.count())
+                    if self.file_list.item(i).checkState() == Qt.CheckState.Checked
+                    and self.file_list.item(i).data(Qt.ItemDataRole.UserRole + 1)]
         detected = {bool(self.file_list.item(i).data(Qt.ItemDataRole.UserRole + 1))
                     for i in range(self.file_list.count())
                     if self.file_list.item(i).checkState() == Qt.CheckState.Checked}
@@ -458,7 +443,11 @@ class LauncherWindow(QMainWindow):
             widget.setVisible(not self.planar)
         for widget in self.controls_2d:
             widget.setVisible(self.planar)
+        # An explicit format choice overrides the quick header check.
+        self.files_2d = files if self.planar else looks_2d if mode == 0 else []
+        self._show_primary(self.render_button if self.planar else self.start_button)
         problem = ""
+        blocked = not pipeline.MIN_FILES <= n <= pipeline.MAX_FILES
         if not pipeline.MIN_FILES <= n <= pipeline.MAX_FILES:
             problem = f"need {pipeline.MIN_FILES}–{pipeline.MAX_FILES}"
         elif mode == 0 and len(detected) > 1:
@@ -473,16 +462,76 @@ class LauncherWindow(QMainWindow):
                 size = 0
             if size <= 0:
                 problem = f"{path.name} unavailable or empty. Remove or replace it."
+                blocked = True
                 break
             total += size
         ready = "2D · ready" if self.planar else "ready"
         self.selection_label.setText(f"{n} file(s) checked · {_size(total)} · "
                                      + (problem or ready))
         self.selection_label.setStyleSheet("color:#d0a24c;" if problem else "color:#5fc58a;")
-        ok = not problem and self.workspace is not None and self.process is None and self._run_lease is None
-        self.start_button.setEnabled(ok and not self.planar)
-        self.render_button.setEnabled(ok)
-        self.start_button.setToolTip("Surface reconstruction requires 3D tracks." if self.planar else "")
+        idle = self.workspace is not None and self.process is None and self._run_lease is None
+        self.batch_ready = idle and not blocked and (not problem or not self.planar)
+        # Stay clickable for 2D files: pressing it explains what to use instead.
+        self.start_button.setEnabled(idle and not blocked and (not problem or bool(self.files_2d)))
+        self.render_button.setEnabled(idle and not problem)
+        self.start_button.setToolTip("Reconstruction needs 3D tracks." if self.files_2d else "")
+
+    def _show_primary(self, primary):
+        for button in (self.start_button, self.render_button):
+            name = "primary" if button is primary else ""
+            if button.objectName() != name:
+                button.setObjectName(name)
+                button.style().unpolish(button)
+                button.style().polish(button)
+
+    def _ask_2d(self, text: str, action: str) -> bool:
+        ask = QMessageBox(self)
+        ask.setIcon(QMessageBox.Icon.Warning)
+        ask.setWindowTitle("2D data")
+        ask.setTextFormat(Qt.TextFormat.PlainText)
+        ask.setText("2D data can't be reconstructed")
+        ask.setInformativeText(text)
+        yes = ask.addButton(action, QMessageBox.ButtonRole.AcceptRole)
+        ask.addButton("Choose another file", QMessageBox.ButtonRole.RejectRole)
+        ask.setDefaultButton(yes)
+        ask.exec()
+        return ask.clickedButton() is yes
+
+    def explain_2d(self, files: list[Path]):
+        """Say which files are 2D and set up the alternative. Never starts a run by itself."""
+        chosen = self.selected_files()
+        flat = {Path(f).resolve() for f in files}
+        mixed = any(f in flat for f in chosen) and any(f not in flat for f in chosen)
+        names = [Path(f).name for f in files]
+        listed = "\n".join(names[:8]) + (f"\n… and {len(names)-8} more" if len(names) > 8 else "")
+        text = "Reconstruction needs 3D tracks. " + ("These files only have" if len(names) > 1 else "This file only has")
+        text += f" 2D positions:\n\n{listed}\n\n"
+        if mixed:
+            if self._ask_2d(text + "Untick them to reconstruct the other files. "
+                            "You can view the 2D files separately with Render only.", "Untick 2D files"):
+                with QSignalBlocker(self.file_list):
+                    for i in range(self.file_list.count()):
+                        item = self.file_list.item(i)
+                        if Path(item.data(Qt.ItemDataRole.UserRole)) in flat:
+                            item.setCheckState(Qt.CheckState.Unchecked)
+                self._selection_changed()
+                self.activity.setText("2D files unticked. Press Reconstruct and render to start.")
+            else:
+                self.file_list.setFocus()
+            return
+        if not self._ask_2d(text + "Use Render only to view the bubbles instead.", "Switch to Render only"):
+            self.file_list.setFocus()
+            return
+        self._show_primary(self.render_button)
+        if self.planar and self.plane_rate.value() <= 0:
+            self.plane_rate.setFocus()
+            self.activity.setText("Enter the frame rate, then press Render only.")
+        elif self.render_button.isEnabled():
+            self.render_button.setFocus()
+            self.activity.setText("Press Render only to start.")
+        else:
+            self.file_list.setFocus()
+            self.activity.setText("Tick the file under Track data, then press Render only.")
 
     # --- previous runs -------------------------------------------------------------------
     def filter_runs(self):
@@ -652,6 +701,9 @@ class LauncherWindow(QMainWindow):
     def start_new(self, vessels: bool = True):
         if self.process is not None or self._run_lease is not None or self.batch_total or not self.workspace:
             return
+        if vessels and self.files_2d:
+            self.explain_2d(self.files_2d)
+            return
         try:
             run = pipeline.create_run(self.workspace, self.name_edit.text().strip(), self.selected_files(),
                                       sl_unit_um=self.unit_spin.value(), sl_frame_ms=self.frame_spin.value(),
@@ -806,6 +858,12 @@ class LauncherWindow(QMainWindow):
         else:
             last = [line for line in self.log.toPlainText().splitlines() if line.strip()][-1:] or ["no output"]
             detail = last[0].removeprefix("ValueError: ").removeprefix("RuntimeError: ")
+            if code != 0 and (names := flat_names(detail)):
+                self._flat_files(run, names, elapsed)
+                return
+            if code != 0 and three_columns(detail):
+                detail += (" This looks like 2D data. To use Render only, save it as a tracks_2d matrix "
+                           "with columns X, Z, frame, track_id.")
             reason = (explain(detail[:500]) if code != 0
                       else "The worker stopped without saving its output. Check the details and retry.")
             self._stage_failed(f"{stage.title}: {reason}", elapsed)
@@ -817,10 +875,22 @@ class LauncherWindow(QMainWindow):
             self.process = None
             self._stage_failed(f"Cannot start the worker. Extract the full application ZIP and retry. {detail}")
 
-    def _stage_failed(self, message: str, elapsed: float = 0.):
+    def _flat_files(self, run, names, elapsed):
+        """The reader found files with a third coordinate that never changes."""
+        sources = {t["name"]: Path(t["source"]) for t in pipeline.read_run(run)["tracks"]}
+        files = [sources.get(name, Path(name)) for name in names]
+        batch = bool(self.batch_total)
+        if batch:
+            self.batch_skipped += [f.name for f in files if f.name not in self.batch_skipped]
+        self._stage_failed("2D data can't be reconstructed: " + ", ".join(f.name for f in files)
+                           + ". Use Render only in a new run.", elapsed, flat=True)
+        if not batch:
+            QTimer.singleShot(0, self, lambda: self.explain_2d(files))
+
+    def _stage_failed(self, message: str, elapsed: float = 0., *, flat: bool = False):
         self.process = None
         self.cancelling = False
-        if self.stage.key == "reconstruct":
+        if self.stage.key == "reconstruct" and not flat:
             message += " Prepared files are kept. Choose Continue to retry or start a new Render only run."
         try:
             pipeline.record(self.run, self.stage.key, status="failed", finished=pipeline.now(),
@@ -829,8 +899,9 @@ class LauncherWindow(QMainWindow):
             self._log("[launcher] Cannot save status: " + explain(error))
         self.rows[self.stage.key].set("failed", self.stage_fraction or 0., elapsed)
         self._log("[launcher] FAILED: "+message)
-        self.log_button.setChecked(True)
-        self._finish("Failed: "+message, ok=False)
+        if not flat:
+            self.log_button.setChecked(True)
+        self._finish(message if flat else "Failed: "+message, ok=False, skip=flat)
 
     def cancel(self):
         if self.process is None:
@@ -846,7 +917,7 @@ class LauncherWindow(QMainWindow):
         self.queue = []
         process.kill()
 
-    def _finish(self, message: str, *, ok: bool):
+    def _finish(self, message: str, *, ok: bool, skip: bool = False):
         self.ticker.stop()
         if self._run_lease is not None:
             self._run_lease.unlock()
@@ -872,12 +943,16 @@ class LauncherWindow(QMainWindow):
         self._update_delete_button()
 
         if self.batch_total:
-            if ok and self.batch_jobs:
+            if (ok or skip) and self.batch_jobs:
                 from .workbench import start_next
                 start_next(self)
             else:
                 self.batch_jobs=[]
                 self.batch_total=0
+                if self.batch_skipped:
+                    note = "Skipped because they are 2D: " + ", ".join(self.batch_skipped)
+                    self.batch_skipped = []
+                    self.activity.setText(("Batch finished. " if ok or skip else message + " ") + note)
 
     def _busy(self, busy: bool):
         self.tools.setEnabled(not busy)

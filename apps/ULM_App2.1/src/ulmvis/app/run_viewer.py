@@ -18,7 +18,7 @@ from time import perf_counter
 
 import numpy as np
 from PySide6.QtCore import QEvent, Qt, QTimer
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame,
                                QHBoxLayout, QLabel, QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QSizePolicy, QSlider, QStackedWidget,
@@ -68,6 +68,10 @@ QSlider::sub-page:horizontal { background:#b89153; border-radius:2px; }
 QSlider::handle:horizontal { background:#ffdf9e; width:13px; margin:-5px 0; border-radius:6px; }
 QCheckBox::indicator { width:15px; height:15px; border-radius:4px; border:1px solid #443e51; background:#242130; }
 QCheckBox::indicator:checked { background:#b89153; border-color:#b89153; }
+QToolButton#edge { background:#1b1927; border:1px solid #373244; border-radius:6px; color:#bbafc9; }
+QToolButton#edge:hover { background:#343042; border-color:#686077; }
+QFrame#legendOverlay { background:#1b1927; border:1px solid #373244; border-radius:8px; }
+QFrame#legendOverlay QLabel, QFrame#legendOverlay QWidget#clear { background:transparent; }
 QToolTip, QLabel#focusNotice { background:#302b3e; color:#f8f1fb; padding:4px; border:1px solid #655971; }
 """
 INSPECT_KEYS = ("Track", "File", "Frame", "Position (mm)", "Shown", "Track speed", "Direction", "Track length")
@@ -78,6 +82,40 @@ def label(text: str = "", kind: str | None = None) -> QLabel:  # its viewer.labe
     if kind:
         item.setObjectName(kind)
     return item
+
+
+class LegendOverlay(QFrame):
+    """Keep the colour key on the image while the side panel is hidden."""
+
+    MARGIN = 14
+
+    def __init__(self, canvas: QWidget):
+        super().__init__(canvas)
+        self.setObjectName("legendOverlay")
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(11, 8, 11, 9)
+        self.setFixedWidth(172)
+        self.hide()
+        canvas.installEventFilter(self)
+
+    def place(self):
+        self.adjustSize()
+        canvas = self.parentWidget()
+        self.move(max(0, canvas.width()-self.width()-self.MARGIN),
+                  max(0, canvas.height()-self.height()-self.MARGIN))
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.Resize and not self.isHidden():
+            self.place()
+        return False
+
+    def event(self, event):
+        done = super().event(event)
+        # The key changes height between speed, direction and branch colours.
+        if event.type() == QEvent.Type.LayoutRequest and not self.isHidden():
+            self.place()
+        return done
 
 
 def playback_speed_box(initial_rate: float) -> QComboBox:
@@ -147,6 +185,7 @@ class RunViewer(QMainWindow):
         from ulmvis.measured.rat_playback import RatPlayback
         from ulmvis.rendering.fittedflow_look import add_release_lights
         self.closed = False
+        self._panel_for_measure = False
         self._film_open = False
         self.measured_path=Path(measured)
         self.session = Path(session)
@@ -330,6 +369,13 @@ class RunViewer(QMainWindow):
         body.setSpacing(13)
         root.addLayout(body, 1)
         body.addWidget(self.plotter, 1)
+        self.panel_toggle = QToolButton()
+        self.panel_toggle.setObjectName("edge")
+        self.panel_toggle.setFixedSize(18, 64)
+        self.panel_toggle.clicked.connect(lambda: self.show_panel(self.side_panel.isHidden()))
+        body.setSpacing(5)
+        body.addWidget(self.panel_toggle, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.legend_overlay = LegendOverlay(self.plotter)
         panel = QFrame()
         panel.setObjectName("panel")
         panel.setFixedWidth(276)
@@ -349,24 +395,27 @@ class RunViewer(QMainWindow):
         side.setContentsMargins(16, 17, 16, 16)
         side.setSpacing(9)
         side.addWidget(self.measure)
-        side.addWidget(label("View", "section"))
+        # Tools > View lists these. An optional group lets a restored camera clear every tick.
         self.views = {}
+        group = QActionGroup(self)
+        group.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
         for mode, name in MODES.items():
-            button = QPushButton(name)
-            button.setCheckable(True)
-            button.setChecked(mode == self.mode)
-            button.clicked.connect(lambda _=False, k=mode: self.home(k))
-            side.addWidget(button)
-            self.views[mode] = button
-        side.addSpacing(5)
+            view = QAction(name, self)
+            view.setCheckable(True)
+            view.setChecked(mode == self.mode)
+            view.triggered.connect(lambda _=False, k=mode: self.home(k))
+            group.addAction(view)
+            self.views[mode] = view
         row = QHBoxLayout()
         row.addWidget(label("Style", "section"))
         self.style_box = QComboBox()
         for name, look in LOOKS:
             self.style_box.addItem(name, look)
         self.style_box.setCurrentIndex(self.style_box.findData(self.look))
-        self.style_box.setToolTip("Pause to compare styles on the same frame. In Cinematic macro, left-click a vessel to focus. Press Esc to show all depths without moving the camera. "
-                                 "Spectral flow uses a 50° perspective view. Drag to rotate. A left click has no effect in this style.")
+        self.style_box.setToolTip("Side lighting: bubbles lit from one side, for a 3D look.\n"
+                                 "Clear: plain and bright. Vessels: brings out the vessel structure.\n"
+                                 "Cinematic: for films and figures. Left-click a vessel to focus and press Esc to show all depths.\n"
+                                 "Flow: perspective view. Left-click focus is off.")
         self.style_box.currentIndexChanged.connect(self.set_style)
         row.addWidget(self.style_box, 1)
         side.addLayout(row)
@@ -384,7 +433,7 @@ class RunViewer(QMainWindow):
         side.addWidget(self.slab)
         self.scale_box = QCheckBox("Scale bar")
         self.scale_box.setChecked(True)
-        self.scale_box.setToolTip("Show physical length in the view and screenshots. In Spectral flow it applies at the camera target plane. Film export has its own switch.")
+        self.scale_box.setToolTip("Show physical length in the view and screenshots. In the Flow style it applies at the camera target plane. Film export has its own switch.")
         self.scale_box.toggled.connect(self._render)
         side.addWidget(self.scale_box)
 
@@ -493,9 +542,10 @@ class RunViewer(QMainWindow):
         self.speed_box.currentIndexChanged.connect(self.change_rate)
         transport.addWidget(self.speed_box)
         for key, action in (("Space", self.toggle_play), ("Left", lambda: self.step(-1)), ("Right", lambda: self.step(1)),
-                            ("F8", self.toggle_preview_mode), ("F11", self.toggle_fullscreen), ("R", lambda: self.home(self.mode)),
+                            ("F8", self.toggle_preview_mode), ("F9", lambda: self.show_panel(self.side_panel.isHidden())), ("F11", self.toggle_fullscreen), ("R", lambda: self.home(self.mode)),
                             ("Escape", self._escape)):
             QShortcut(QKeySequence(key), self, activated=action)
+        self.show_panel(True)
         self._update_slider()
         self._show_heading()
         self._show_device()
@@ -503,8 +553,7 @@ class RunViewer(QMainWindow):
         if self.vessel_mesh.n_cells:
             surface_steps = (
                 Step(self.vessel_box, "Show the vessel surface",
-                     "This run includes a reconstruction. Tick <b>Reconstructed vessels</b> and adjust "
-                     "<b>Opacity</b> to compare the surface with the measured bubbles. The surface starts hidden."),
+                     "Tick <b>Reconstructed vessels</b>. It starts hidden."),
             )
         self.guide_button.intro = (
             Step(self.plotter, "Explore the volume",
@@ -513,75 +562,55 @@ class RunViewer(QMainWindow):
             Step(self.play_button, "Find a frame",
                  "Press <b>Space</b> to pause or play. Drag the timeline to move through the recording.",
                  placement="above"),
-            Step(self.views["detail"], "Look closer",
-                 "Try <b>Gold/blue close-up</b>. Left-click a vessel to focus, except in Spectral flow. "
-                 "<b>Esc</b> clears focus and the depth slice."),
+            Step(self.tools, "Change the view",
+                 "Open <b>Tools → View</b> for side, front or close-up.", placement="below"),
+            Step(self.panel_toggle, "Make more room",
+                 "Click the arrow or press <b>F9</b> to hide the side panel.", placement="left"),
             Step(self.image_button, "Keep a view",
                  "Press <b>Ctrl+E</b> and Enter for a PNG. Use <b>Ctrl+S</b> for a project. "
                  "Press <b>F1</b> for the full guide.", placement="below"),
         )
         self.guide_button.steps = (
-            Step(self.tools,"Research tools",
-                 "Go back with Alt + Left and forward with Alt + Right. Hold V for measured points only. "
-                 "Use Tools for track analysis, linked windows and project files."),
-            Step(self.plotter, "Move around the recording",
-                 "<b>Left-drag</b> to rotate, <b>middle-drag</b> to pan and scroll or <b>right-drag</b> to zoom. "
-                 "Click an <b>X, Y or Z</b> arrow or letter for a straight-on view. Right-click for the opposite side. "
-                 "Press <b>R</b> to reset the current preset. Press <b>F1</b> to replay this guide.", canvas=True),
-            Step(self.play_button, "Pause on a frame",
-                 "Playback starts at <b>0.025×</b>. Press <b>Space</b> to pause or play. "
-                 "Drag the slider to seek, or use the left and right arrow keys to step one frame at a time.",
+            Step(self.tools, "Views and tools",
+                 "<b>View</b> has side, front and close-up. The rest of the menu has track analysis, "
+                 "linked windows and projects.", placement="below"),
+            Step(self.plotter, "Move around",
+                 "<b>Left-drag</b> to rotate, <b>middle-drag</b> to pan, scroll to zoom. "
+                 "Click <b>X, Y or Z</b> for a straight-on view. <b>R</b> resets.", canvas=True),
+            Step(self.play_button, "Play or pause",
+                 "Press <b>Space</b>, or drag the slider. Arrow keys step one frame.",
                  placement="above"),
-            Step(self.timeline, "Choose how files share time",
-                 "<b>Frame overlay</b> combines matching frame numbers from separate acquisitions. "
-                 "Choose <b>File order</b> to play files in sequence and jump to a particular file.",
+            Step(self.timeline, "Several files",
+                 "<b>Frame overlay</b> plays all files together. <b>File order</b> plays them one by one.",
                  placement="below"),
-            Step(self.preview_mode, "Choose preview quality",
-                 "Press <b>F8</b> to switch between Standard and Lite. If playback feels slow, try "
-                 "<b>Lite</b>. It keeps current bubbles and reduces preview resolution and trail length. "
-                 "Figures and films use full quality.", placement="below"),
-            Step(self.views["detail"], "Find a close-up",
-                 "<b>Gold/blue close-up</b> moves the camera to a detail view with a depth slice. "
-                 "Use either <b>Full view</b> button to return to the whole recording."),
-            Step(self.style_box, "Change how bubbles look",
-                 "In <b>Cinematic macro</b>, left-click a vessel to focus. Press <b>Esc</b> to clear focus and turn off <b>Depth slice</b>. "
-                 "Spectral flow uses perspective and keeps all depths in focus."),
-            Step(self.colour_picker, "Read the colours",
-                 "In <b>Flow direction</b>, <span style='color:#ffd34f'>gold</span> follows the reference axis, "
-                 "<span style='color:#52d8ff'>blue</span> goes against it and lilac is uncertain. "
-                 "Tick <b>Branch colours</b> under <b>Flow direction</b> to group tracks. "
-                 "This can hide opposing flow. <b>Track speed</b> shows median speed."),
-            Step(self.slab, "Separate overlapping vessels",
-                 "<b>Left-click</b> a vessel to set focus without moving the camera. Turn on <b>Depth slice</b> "
-                 "to hide points outside that depth range. In <b>Spectral flow</b>, click focus is off and "
-                 "the slice follows the rotation centre."),
+            Step(self.preview_mode, "If playback is slow",
+                 "Choose <b>Lite</b>. Saved images and films keep full quality.", placement="below"),
+            Step(self.panel_toggle, "Hide the side panel",
+                 "Click the arrow or press <b>F9</b>. The colour key stays on the image.", placement="left"),
+            Step(self.style_box, "Style",
+                 "Changes how the bubbles look. The data stays the same."),
+            Step(self.colour_picker, "Colour",
+                 "<b>Track speed</b> shows how fast. <b>Flow direction</b> shows which way: "
+                 "<span style='color:#ffd34f'>gold</span> along the reference axis, "
+                 "<span style='color:#52d8ff'>blue</span> against it, lilac uncertain."),
+            Step(self.slab, "See one depth",
+                 "<b>Left-click</b> a vessel, then turn on <b>Depth slice</b> to hide other depths. "
+                 "<b>Esc</b> shows everything again."),
             *surface_steps,
-            Step(self.fold, "Inspect one bubble",
-                 "Outside measurement mode, <b>right-click</b> a bubble to trace its full path in white. "
-                 "Close Track Inspector or use <b>Clear selection</b> to hide the path. Press <b>I</b> to inspect manually."),
-            Step(self.bookmarks.fold, "Keep the camera, change the style",
-                 "Open <b>View bookmarks</b> and choose <b>Save current view…</b>. Double-click a bookmark "
-                 "to restore the camera and any applicable focus. Your current style, colours and playback stay in place."),
-            Step(self.scale_box, "Read the scale bar",
-                 "The ruler follows zoom and the recording calibration. In <b>Spectral flow</b> it applies "
-                 "at the camera target depth. Keep it visible to include it in screenshots."),
-            Step(self.measure.button, "Measure in the view plane",
-                 "Click <b>Measure distance</b>, then <b>right-click</b> A and B anywhere. "
-                 "<b>2D · View plane</b> uses the scale bar and ignores depth. "
-                 "<b>Clear all measurements</b> removes every line and pending point. "
-                 "<b>Ctrl+Z</b> restores them. Press <b>Ctrl+M</b> to edit or export lines.", placement="below"),
-            Step(self.map_button, "Compare flow across slabs",
-                 "Use <b>Direction map…</b> on the top toolbar to count tracks in X–Z, Y–Z and X–Y slabs across all frames. "
-                 "For the current frame, press <b>Ctrl+2</b> to see three linked cross-sections. "
-                 "Click a dot to locate the recorded position in 3D.", placement="below"),
-            Step(self.image_button, "Save a single frame",
-                 "Choose <b>Save image</b> or press <b>Ctrl+E</b>. Keep <b>Current view</b> for a quick PNG. "
-                 "Choose <b>Scientific</b>, <b>Presentation</b> or <b>Clean</b> to set the image size, "
-                 "background and optional project file.", placement="below"),
+            Step(self.fold, "Follow one bubble",
+                 "<b>Right-click</b> a bubble to see its full path."),
+            Step(self.bookmarks.fold, "Save a camera view",
+                 "Return to the same angle and zoom later, in any style."),
+            Step(self.scale_box, "Scale bar",
+                 "Follows the zoom. In the <b>Flow</b> style it is exact only at the centre depth."),
+            Step(self.measure.button, "Measure",
+                 "<b>Right-click</b> two points. <b>2D · View plane</b> ignores depth.", placement="below"),
+            Step(self.map_button, "Direction map",
+                 "Shows flow direction over the whole recording.", placement="below"),
+            Step(self.image_button, "Save an image",
+                 "Or press <b>Ctrl+E</b>.", placement="below"),
             Step(self.film_button, "Make a film",
-                 "Open <b>Export film…</b> to preview four camera paths. The editor starts on the Auto tour "
-                 "ending. Click <b>Start</b> for the first frame. The editor has its own <b>Quick guide</b>.",
-                 placement="below"),
+                 "Choose a camera path, preview it, then export an MP4.", placement="below"),
         )
 
     def _colour_controls(self, side):  # its viewer.add_colour_controls
@@ -600,7 +629,10 @@ class RunViewer(QMainWindow):
         side.addWidget(self.branch_box)
         self.legend = QStackedWidget()
         self.legend.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-        side.addWidget(self.legend)
+        self.legend.setObjectName("clear")
+        self.legend_home = QVBoxLayout()
+        self.legend_home.addWidget(self.legend)
+        side.addLayout(self.legend_home)
         direction, speed, branch = QWidget(), QWidget(), QWidget()
         self._legends = {"direction": direction, "speed": speed, "branch": branch}
         for page in self._legends.values():
@@ -643,6 +675,23 @@ class RunViewer(QMainWindow):
         self.legend.setCurrentWidget(self._legends[self.color_mode])
         self.colour_picker.currentIndexChanged.connect(self.change_colour)
         self.branch_box.toggled.connect(self.change_colour)
+
+    def show_panel(self, visible: bool):
+        """Fold the side panel away. The colour key moves onto the image so colours stay readable."""
+        overlay = self.legend_overlay
+        if visible:
+            overlay.hide()
+            self.legend_home.addWidget(self.legend)
+        else:
+            overlay.layout().addWidget(self.legend)
+        self.side_panel.setVisible(visible)
+        self.legend.show()
+        if not visible:
+            overlay.show()
+            overlay.raise_()
+            overlay.place()
+        self.panel_toggle.setArrowType(Qt.ArrowType.RightArrow if visible else Qt.ArrowType.LeftArrow)
+        self.panel_toggle.setToolTip(("Hide" if visible else "Show")+" the side panel (F9)")
 
     def _show_heading(self):
         name = self.branch_box.text() if self.color_mode == "branch" else self.colour_picker.currentText()
@@ -1321,9 +1370,16 @@ class RunViewer(QMainWindow):
             self._stop_motion()
             self.set_playing(False)
             self.plotter.setCursor(Qt.CursorShape.CrossCursor)
+            # The reading and its instructions are in the panel.
+            self._panel_for_measure = self.side_panel.isHidden()
+            if self._panel_for_measure:
+                self.show_panel(True)
             self.side_scroll.verticalScrollBar().setValue(0)
         else:
             self.plotter.unsetCursor()
+            if self._panel_for_measure:
+                self.show_panel(False)
+            self._panel_for_measure = False
         self.plotter.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def _measurement_hit(self, point, pick):

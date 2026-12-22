@@ -14,6 +14,7 @@ from PySide6 import QtWidgets as W
 from .bookmark_store import camera_view, clean_name, recording_key
 from .directions import unit_vector
 from .quick_guide import APP_VERSION
+from ulmvis.measured.styles import current_look
 
 SCHEMA = "ulmvis-project-1"
 
@@ -221,7 +222,7 @@ def validate(owner, data):
     check(pick is None or type(pick) is int and pick >= 0)
     if dim == 3:
         check(
-            v.style_box.findData(data["style"]) >= 0
+            v.style_box.findData(current_look(data["style"])) >= 0
             and data["colour"] in ("speed", "direction", "branch")
         )
         check(v.measure.target.findData(data["method"]) >= 0)
@@ -258,7 +259,7 @@ def apply(owner, data, bookmarks=True):
     try:
         v.measure.button.setChecked(False)
         if owner.spatial:
-            v.style_box.setCurrentIndex(v.style_box.findData(data["style"]))
+            v.style_box.setCurrentIndex(v.style_box.findData(current_look(data["style"])))
             with C.QSignalBlocker(v.branch_box), C.QSignalBlocker(v.colour_picker):
                 v.branch_box.setChecked(data["branch"])
                 v.colour_picker.setCurrentIndex(

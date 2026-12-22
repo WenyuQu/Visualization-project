@@ -10,6 +10,29 @@ from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 from . import direction_maps as maps
 from .directions import DirectionBox, map_bin, contributors
 
+# Simple mode: label -> the planes it shows, named by the axis each slice cuts across.
+VIEWS = (("X–Z and Y–Z", "yx"), ("X–Z", "y"), ("Y–Z", "x"), ("X–Y", "z"))
+SLICES = 3
+
+
+def slices(lo, hi, cut, count):
+    """Evenly spaced slices over the recording. Centres run from high to low, as in the full settings."""
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+    ranges = [max(1e-3, hi["xyz".index(axis)]-lo["xyz".index(axis)]) for axis in cut]
+    thickness = float(f"{max(.001, min(ranges)/count):.4g}")
+    # Two decimals for millimetre slices, more when the slices are thinner.
+    digits = max(0, 2-int(np.floor(np.log10(thickness))))
+    out = dict(x=[], y=[], z=[], thickness=thickness)
+    for axis in cut:
+        i = "xyz".index(axis)
+        out[axis] = [round(float(c), digits) for c in np.linspace(hi[i], lo[i], 2*count+1)[1::2]]
+    return out
+
+
+def same(a, b, tolerance=1e-9):
+    a, b = np.atleast_1d(np.asarray(a, float)), np.atleast_1d(np.asarray(b, float))
+    return a.shape == b.shape and np.allclose(a, b, rtol=1e-6, atol=tolerance)
+
 
 class MapJob(C.QThread):
     progress = C.Signal(str)
@@ -57,7 +80,7 @@ class MapImage(W.QWidget):
         painter = G.QPainter(self)
         if self.pix is None:
             painter.setPen(G.QColor("#bbb9c6"))
-            painter.drawText(self.rect(), C.Qt.AlignmentFlag.AlignCenter, "Click Generate map to preview.")
+            painter.drawText(self.rect(), C.Qt.AlignmentFlag.AlignCenter, "The map appears here.")
         else:
             painter.setRenderHint(G.QPainter.RenderHint.SmoothPixmapTransform)
             painter.drawPixmap(self.rect(), self.pix)
@@ -85,6 +108,9 @@ class DirectionDialog(W.QDialog):
         self.path = self.folder / "settings.json"
         self.initial = maps.defaults(xyz, axes)
         self.initial.update(depth_down=depth_down,metric="Net",legacy=False)
+        if len(self.axes) == 3:
+            self.extent = np.percentile(xyz[::max(1, len(xyz)//100000)], [.5, 99.5], axis=0)
+            self.initial.update(slices(*self.extent, VIEWS[0][1], SLICES))
         session_settings = getattr(getattr(parent, "research", None), "maps", {}).get(self.source)
         self.job = self.result = self.pix = None
         self.setWindowTitle("ULMvis   /   Direction map")
@@ -98,6 +124,8 @@ class DirectionDialog(W.QDialog):
             QLineEdit, QSpinBox { background:#262432; color:#f4f2fa; padding:5px;
                                   border:1px solid #494556; border-radius:4px; }
             QPushButton:disabled { color:#878294; }
+            QPushButton#mode { background:#262432; color:#d6d3e0; border:1px solid #494556; border-radius:4px; padding:6px; }
+            QPushButton#mode:checked { background:#493c28; color:#ffe197; border-color:#947644; }
             QPushButton#generate { background:#f6ce80; color:#211c15; font-weight:bold; }
             QScrollArea { border:0; }
         """)
@@ -114,7 +142,7 @@ class DirectionDialog(W.QDialog):
         self.controls.setObjectName("controls")
         scroll.setWidget(self.controls)
         left.addWidget(scroll, 1)
-        form = W.QVBoxLayout(self.controls)
+        outer = form = W.QVBoxLayout(self.controls)
         form.setContentsMargins(0, 0, 12, 0)
         form.setSpacing(7)
 
@@ -146,7 +174,49 @@ class DirectionDialog(W.QDialog):
         label(self.source, "muted")
         v = axes[-1]
         label(f"All frames  ·  {len(xyz):,} positions")
-        label("One vote per track per bin. Click a bin to inspect the two counts.", "muted")
+        self.expert = False
+        modes = W.QHBoxLayout()
+        modes.setSpacing(6)
+        form.addLayout(modes)
+        self.mode_buttons = [button(modes, title, lambda _=False, on=on: self.set_expert(on))
+                             for title, on in (("Simple", False), ("Expert", True))]
+        for b in self.mode_buttons:
+            b.setObjectName("mode")
+            b.setCheckable(True)
+        self.key = label("")
+        label("Click the map to see the two counts.", "muted")
+        self.uncertain = None
+        if len(axes) == 3 and getattr(parent, "axis_box", None) is not None:
+            self.uncertain = label("Tracks with an uncertain direction are not counted.", "muted")
+
+        def section():
+            box = W.QWidget()
+            box.setObjectName("controls")
+            inner = W.QVBoxLayout(box)
+            inner.setContentsMargins(0, 6, 0, 0)
+            inner.setSpacing(7)
+            outer.addWidget(box)
+            return box, inner
+
+        self.simple_box, form = section()
+        if len(axes) == 3:
+            label("View")
+            self.view = W.QComboBox()
+            for title, cut in VIEWS:
+                self.view.addItem(title, cut)
+            form.addWidget(self.view)
+            label("Slices per view")
+            self.count = W.QComboBox()
+            for n in range(1, 6):
+                self.count.addItem(str(n), n)
+            self.count.setCurrentIndex(self.count.findData(SLICES))
+            form.addWidget(self.count)
+            self.view.activated.connect(self.apply_simple)
+            self.count.activated.connect(self.apply_simple)
+        self.custom = label("Custom settings in use.", "heading")
+        self.use_defaults = button(form, "Reset", self.reset_simple)
+        self.expert_box, form = section()
+        label("One vote per track per bin.", "muted")
         self.metric_box=W.QComboBox()
         self.metric_box.addItems(["Net","Total","Positive","Negative","Balanced"])
         self.metric_box.setToolTip("Total counts directional tracks. Balanced shows the total only where the counts are equal.")
@@ -161,12 +231,11 @@ class DirectionDialog(W.QDialog):
             self.initial["direction_axis"]=viewer_axis.vector.tolist()
             self.initial["dataset_reference"]=viewer_axis.index==0
             if len(axes)==3:
-                label("Dataset reference excludes uncertain tracks. Counts always use individual tracks, even with Branch colours enabled.","muted")
+                label("Only Dataset reference excludes uncertain tracks. Counts use individual tracks, even with Branch colours on.","muted")
         self.initial["legacy"]=False
         self.legacy=W.QCheckBox("Legacy colours (blue positive)")
         self.legacy.toggled.connect(self.invalidate)
         form.addWidget(self.legacy)
-        self.key=label("")
         if len(axes) == 3:
             form.addSpacing(8)
             label("Slabs", "heading")
@@ -193,7 +262,7 @@ class DirectionDialog(W.QDialog):
         self.note = label("", "muted")
         button(form, "Load settings…", self.load_settings)
         self.reset = button(form, "Reset to data coordinates", lambda: self.populate(self.initial))
-        form.addStretch(1)
+        outer.addStretch(1)
         self.build = button(left, "Generate map", self.generate)
         self.build.setObjectName("generate")
 
@@ -242,8 +311,62 @@ class DirectionDialog(W.QDialog):
             except (OSError, ValueError, KeyError, TypeError, OverflowError, AttributeError):
                 self.populate(self.initial)
                 self.status.setText("Could not read the previous settings. Using data coordinates.")
-            else:
-                C.QTimer.singleShot(0, self, self.generate)
+        self.set_expert(False)
+        C.QTimer.singleShot(0, self, self.generate)
+
+    def set_expert(self, on):
+        """Both modes edit the same settings, so switching never changes the map."""
+        self.expert = on
+        for b, value in zip(self.mode_buttons, (False, True)):
+            b.setChecked(value == on)
+        self.simple_box.setVisible(not on)
+        self.expert_box.setVisible(on)
+        self.build.setVisible(on)
+        self.npz.setVisible(on)
+        self.sync_simple()
+        if not on and self.result is None and self.pix is not None:
+            self.generate()
+
+    def simple_choice(self):
+        """The simple view and slice count matching the current settings, or None if customised."""
+        try:
+            now = self.options()
+        except ValueError:
+            return None
+        plain = ("bin_um", "minimum", "limit", "depth_down", "offset")
+        if (not all(same(now[k], self.initial[k]) for k in plain) or now["metric"] != "Net" or now["legacy"]
+                or "limits" in now or not same(now["direction_axis"], self.initial.get("direction_axis", np.eye(len(self.axes))[-1]))):
+            return None
+        if len(self.axes) != 3:
+            return "", 0
+        for _, cut in VIEWS:
+            for n in range(1, 6):
+                want = slices(*self.extent, cut, n)
+                # Settings saved before centres were rounded still count as the standard ones.
+                if all(same(now[k], want[k], .01*want["thickness"]) for k in want):
+                    return cut, n
+        return None
+
+    def sync_simple(self):
+        choice = self.simple_choice()
+        self.custom.setVisible(choice is None)
+        self.use_defaults.setVisible(choice is None)
+        if choice and choice[1]:
+            self.view.setCurrentIndex(self.view.findData(choice[0]))
+            self.count.setCurrentIndex(self.count.findData(choice[1]))
+
+    def apply_simple(self, *_):
+        settings = slices(*self.extent, self.view.currentData(), self.count.currentData())
+        for axis, box in (("x", self.x), ("y", self.y), ("z", self.z)):
+            box.setText(listed(settings[axis]))
+        self.thickness.setText(str(settings["thickness"]))
+        self.sync_simple()
+        self.generate()
+
+    def reset_simple(self):
+        self.populate(self.initial)
+        self.sync_simple()
+        self.generate()
 
     def populate(self, settings):
         self.preset = settings
@@ -275,6 +398,7 @@ class DirectionDialog(W.QDialog):
             if len(settings["offset"]) != len(self.axes):
                 raise ValueError("These settings belong to a different number of dimensions.")
             self.populate(settings)
+            self.sync_simple()
         except (OSError, ValueError, KeyError, TypeError, OverflowError, AttributeError) as exc:
             self.populate(self.initial)
             self.status.setText(f"Could not load these settings. {exc}")
@@ -344,10 +468,12 @@ class DirectionDialog(W.QDialog):
         self.key.setText(("Blue +   ·   Gold −" if self.legacy.isChecked() else "Gold +   ·   Blue −") if self.metric_box.currentText()=="Net" else "Brightness shows directional track count.")
 
         self.result = None
+        if self.uncertain is not None:
+            self.uncertain.setVisible(self.axis.index == 0)
         self.note.setVisible(bool(self.preset.get("note")) and self.offset.text() == listed(self.preset["offset"]))
         self.png.setEnabled(False)
         self.npz.setEnabled(False)
-        self.status.setText("Settings changed. Generate the map again to update this preview." if self.pix else "Ready to count tracks across all frames.")
+        self.status.setText("Settings changed. Press Generate map to update." if self.pix else "Counting tracks…")
 
     def busy(self, on):
         for widget in (self.controls, self.build, self.close_button):

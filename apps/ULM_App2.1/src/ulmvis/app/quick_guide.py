@@ -315,7 +315,7 @@ class GuideButton(QPushButton):
         self.page = page
         self.settings = guide_settings()
         # Show each revised tour once, independently of workspace and run.
-        self.seen_key = f"tour/seen/{APP_VERSION}/{page}"
+        self.seen_key = f"tour/seen/{APP_VERSION}-short/{page}"
         self.steps = ()
         self.intro = ()
         self.brief = False
