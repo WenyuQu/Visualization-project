@@ -1,0 +1,55 @@
+name: ULM Windows desktop
+on:
+  push:
+    paths:
+      - 'apps/ULM_App2.1/**'
+      - 'scripts/assemble_desktop.py'
+      - 'scripts/release_policy.py'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    paths:
+      - 'apps/ULM_App2.1/**'
+      - 'scripts/assemble_desktop.py'
+      - 'scripts/release_policy.py'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Fetch the 2.1 Windows runtime and native libraries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The release can still be a draft during the first push of a new version.
+          for ($attempt = 1; $attempt -le 20; $attempt++) {
+            $isDraft = gh release view ULM_App2.1 --repo WenyuQu/Visualization-project --json isDraft --jq .isDraft
+            if ($LASTEXITCODE -eq 0 -and $isDraft -eq 'false') { break }
+            if ($attempt -eq 20) { throw 'The ULM 2.1 Windows release is unavailable.' }
+            Start-Sleep -Seconds 15
+          }
+          gh release download ULM_App2.1 --repo WenyuQu/Visualization-project -p ULM_App2.1.zip -D "$env:RUNNER_TEMP"
+      - name: Verify the asset and assemble the checked-out desktop
+        run: python -B scripts/assemble_desktop.py "$env:RUNNER_TEMP/ULM_App2.1.zip" "$env:RUNNER_TEMP/ulm"
+      - name: Install coverage outside the application
+        run: |
+          python -m pip install --only-binary=:all: --target "$env:RUNNER_TEMP/tools" coverage==7.18.0
+      - name: Test both runtimes with synthetic recordings and report coverage
+        env:
+          ULM_GUI_TEST: '1'
+          ULM_RENDER_TEST: '1'
+          OPENBLAS_NUM_THREADS: '1'
+        run: |
+          Set-Location -LiteralPath "$env:RUNNER_TEMP/ulm"
+          .\runtime\python.exe -I -B -X utf8 run_tests.py --coverage-tools "$env:RUNNER_TEMP/tools"

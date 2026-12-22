@@ -1,0 +1,127 @@
+{
+  "roughness": 0.9,
+  "target_dielectric_reflectance": 0.02,
+  "display_radius_mm": 0.0095,
+  "peak_split_mm_s": 45.0,
+  "cyan_srgb": [
+    0.015,
+    0.65,
+    0.95
+  ],
+  "gold_srgb": [
+    1.0,
+    0.72,
+    0.012
+  ],
+  "background": "#090e1b",
+  "vtk_focal_disk": 0.06,
+  "antialiasing": "ssaa",
+  "export_resolution": [
+    1280,
+    720
+  ],
+  "export_fps": 60,
+  "data_seconds_per_video_second": 0.02,
+  "default_mode": "particles",
+  "default_preset": "houdini",
+  "static_surface_default": false,
+  "history_points": 0,
+  "default_palette": "section_speed",
+  "direction_towards_reference": [
+    0.0,
+    0.0,
+    -1.0
+  ],
+  "direction_transverse_threshold": 0.05,
+  "direction_reference_label": "Fixed world -Z; probe pose unregistered",
+  "red_srgb": [
+    0.86,
+    0.035,
+    0.075
+  ],
+  "blue_srgb": [
+    0.025,
+    0.24,
+    0.86
+  ],
+  "neutral_srgb": [
+    0.43,
+    0.47,
+    0.55
+  ],
+  "mono_srgb": [
+    0.82,
+    0.86,
+    0.92
+  ],
+  "expected_bubbles": 500000,
+  "baseline_bubbles": 30000,
+  "dense_bubbles": 470000,
+  "baseline_seed": 20261105,
+  "dense_seed": 20261107,
+  "geometry_radius_scale": 1.0,
+  "default_dof": true,
+  "vessel_speed_range_mm_s": [
+    0.0,
+    60.0
+  ],
+  "vessel_speed_palette_positions": [
+    0.0,
+    0.25,
+    0.5,
+    0.75,
+    1.0
+  ],
+  "vessel_speed_palette_srgb": [
+    [
+      0.35294117647058826,
+      0.14901960784313725,
+      0.49019607843137253
+    ],
+    [
+      0.5176470588235295,
+      0.3568627450980392,
+      0.6
+    ],
+    [
+      0.7019607843137254,
+      0.5686274509803921,
+      0.6901960784313725
+    ],
+    [
+      0.8431372549019608,
+      0.7333333333333333,
+      0.5333333333333333
+    ],
+    [
+      0.9568627450980393,
+      0.8980392156862745,
+      0.3607843137254902
+    ]
+  ],
+  "vessel_speed_scalar": "abs(fitted_peak) at each segment reference radius, mm/s",
+  "vessel_speed_over_range": "saturate display color only; preserve source value",
+  "section_speed_range_mm_s": [
+    0.0,
+    60.0
+  ],
+  "section_speed_palette_positions": [
+    0.0,
+    1.0
+  ],
+  "section_speed_palette_srgb": [
+    [
+      0.025,
+      0.24,
+      0.86
+    ],
+    [
+      0.86,
+      0.035,
+      0.075
+    ]
+  ],
+  "section_color_rule": "local_centerline_peak_v1",
+  "section_speed_scalar": "2*abs(Q[vessel_id])/(pi*R_local(s)^2); independent of radial particle position",
+  "section_speed_over_range": "saturate RGB only; preserve full scalar"
+}
