@@ -585,8 +585,6 @@ class RunViewer(QMainWindow):
                  placement="below"),
             Step(self.preview_mode, "If playback is slow",
                  "Choose <b>Lite</b>. Saved images and films keep full quality.", placement="below"),
-            Step(self.panel_toggle, "Hide the side panel",
-                 "Click the arrow or press <b>F9</b>. The colour key stays on the image.", placement="left"),
             Step(self.style_box, "Style",
                  "Changes how the bubbles look. The data stays the same."),
             Step(self.colour_picker, "Colour",
@@ -599,18 +597,10 @@ class RunViewer(QMainWindow):
             *surface_steps,
             Step(self.fold, "Follow one bubble",
                  "<b>Right-click</b> a bubble to see its full path."),
-            Step(self.bookmarks.fold, "Save a camera view",
-                 "Return to the same angle and zoom later, in any style."),
             Step(self.scale_box, "Scale bar",
                  "Follows the zoom. In the <b>Flow</b> style it is exact only at the centre depth."),
             Step(self.measure.button, "Measure",
                  "<b>Right-click</b> two points. <b>2D · View plane</b> ignores depth.", placement="below"),
-            Step(self.map_button, "Direction map",
-                 "Shows flow direction over the whole recording.", placement="below"),
-            Step(self.image_button, "Save an image",
-                 "Or press <b>Ctrl+E</b>.", placement="below"),
-            Step(self.film_button, "Make a film",
-                 "Choose a camera path, preview it, then export an MP4.", placement="below"),
         )
 
     def _colour_controls(self, side):  # its viewer.add_colour_controls
