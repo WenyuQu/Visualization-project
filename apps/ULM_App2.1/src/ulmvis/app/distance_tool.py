@@ -169,7 +169,7 @@ class DistanceTool(W.QWidget):
         elif self.focus_available:
             navigation = "Left-click to focus. Drag to rotate."
         else:
-            navigation = "Spectral flow keeps all depths sharp. Drag to rotate."
+            navigation = "The Flow style keeps all depths sharp. Drag to rotate."
         self.button.setToolTip(f"Pause and right-click A and B to measure. {navigation} Esc exits.")
         action = ("Right-drag an endpoint to edit. Right-click elsewhere to start a new line." if n == 2 else
                   f"Right-click to mark {'AB'[n]}.")

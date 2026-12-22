@@ -5,7 +5,7 @@ Its ``Renderer.draw`` paints one picture per frame from the run's playback cache
 behind Wenyu's vessels. Works for every selection its preparation accepts.
 Same steps as its ``viewer.Worker.run``: the file (or the overlay), its ``motion.between_frames`` for the
 step between two frames, then ``Renderer.draw``. The camera stores the centre, axes (right, up,
-towards the viewer), field height at the target in mm and an optional depth slice. Spectral flow
+towards the viewer), field height at the target in mm and an optional depth slice. Flow (spectral)
 uses perspective. The other styles use parallel projection.
 Needs numba and opencv-python-headless (``pip install -e ".[viewer]"``). On Windows, Original soft
 light uses the bundled Direct3D layer renderer for its 48-frame history. The original compositor
@@ -18,13 +18,22 @@ from pathlib import Path
 
 import numpy as np
 
-# Its viewer's Style menu, in its order: (label, look)
-LOOKS = (("Side lighting", "studio"), ("Microbubble close-up", "beads"), ("Vessel focus", "clean"),
-         ("Crisp", "clear"), ("Original soft light", "soft"), ("Spectral flow", "spectral"),
-         ("Cinematic macro", "macro"))
+# The Style menu: (label, look). The first entry is the default.
+LOOKS = (("Side lighting", "studio"), ("Clear", "clear"), ("Vessels", "clean"),
+         ("Cinematic", "macro"), ("Flow", "spectral"))
+# Microbubble close-up and Original soft light left the menu. The renderer keeps
+# them, and projects saved with either open in Clear.
+RETIRED_LOOKS = ("beads", "soft")
 # Branch grouping is an option within Flow direction. The renderer and film
 # plans still use "branch" to distinguish grouped frames in their caches.
 COLOURS = (("Flow direction", "direction"), ("Track speed", "speed"))
+
+
+def current_look(look):
+    """The menu entry for a saved style, including one no longer in the menu."""
+    return "clear" if look in RETIRED_LOOKS else look
+
+
 DEPTH_SLICE_MM = .76  # viewer.toggle_slab: positions within 0.76 mm on either side of the focus
 
 

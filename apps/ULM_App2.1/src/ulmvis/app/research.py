@@ -57,6 +57,12 @@ class Research(C.QObject):
             "QMenu::separator{height:1px;background:#394057;margin:4px 7px;}"
         )
         v.tools.setMenu(self.menu)
+        if spatial:
+            # Same colours as the parent menu: a submenu does not inherit its style.
+            self.view_menu = self.menu.addMenu("View")
+            self.view_menu.setStyleSheet(self.menu.styleSheet())
+            self.view_menu.addActions(list(v.views.values()))
+            self.menu.addSeparator()
         self.back = self.action("Previous view", lambda: self.history(-1), "Alt+Left")
         self.next = self.action("Next view", lambda: self.history(1), "Alt+Right")
         self.action("Centre on selection", self.centre, "F")

@@ -188,8 +188,8 @@ def open_project(v):
     v.open_viewer(run, record)
 
 
-def plans(v, group):
-    files = v.selected_files()
+def plans(v, group, files=None):
+    files = v.selected_files() if files is None else files
     name = v.name_edit.text().strip()
     methods = [v.method_box.currentData()]
     if group == "methods":
@@ -226,8 +226,11 @@ def plans(v, group):
 
 
 def batch(v):
-    if not v.render_button.isEnabled():
+    if not v.batch_ready:
         raise ValueError("Select valid input files and acquisition settings first.")
+    # A batch of 3D files leaves out the 2D ones and says so.
+    skipped = [] if v.planar else [f for f in v.selected_files() if f in v.files_2d]
+    files = [f for f in v.selected_files() if f not in skipped]
     choices = ["One run per file · Render only"]
     if not v.planar:
         choices += ["One run per file · Reconstruct and render"]
@@ -240,21 +243,26 @@ def batch(v):
         return
     v.batch_surface = choice != choices[0]
     group = "methods" if choice.startswith("Same") else "files"
-    items = plans(v, group)
-    msg = f"{len(items)} runs from {len(v.selected_files())} files\n{choice}\n\n"
+    items = plans(v, group, files)
+    msg = f"{len(items)} runs from {len(files)} files\n{choice}\n\n"
     msg += "\n".join(
         job["name"] + "   ·   " + (job["plugin"] or ("Jerman" if job["vessels"] else "Bubbles"))
         for job in items[:10]
     )
     if len(items) > 10:
         msg += f"\n… and {len(items) - 10} more"
+    if skipped:
+        msg += "\n\nSkipped because they are 2D:\n" + "\n".join(f.name for f in skipped[:10])
+        if len(skipped) > 10:
+            msg += f"\n… and {len(skipped) - 10} more"
     msg += "\n\nExisting runs are preserved. Cancel stops the queue after keeping completed stages. Start?"
     if W.QMessageBox.question(v, "Review batch", msg) != W.QMessageBox.StandardButton.Yes:
         return
-    begin(v, items)
+    begin(v, items, [f.name for f in skipped])
 
 
-def begin(v, items):
+def begin(v, items, skipped=()):
+    v.batch_skipped = list(skipped)
     v.batch_jobs = list(items)
     v.batch_total = len(items)
     v.batch_pins = {
@@ -282,6 +290,7 @@ def start_next(v):
 def install_menu(v, header):
     v.batch_total = 0
     v.batch_jobs = []
+    v.batch_skipped = []
     v.setAcceptDrops(True)
     v.tools = W.QPushButton("Project")
     header.addWidget(v.tools)

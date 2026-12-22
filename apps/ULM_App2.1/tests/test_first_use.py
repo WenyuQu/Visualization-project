@@ -32,7 +32,7 @@ def window(tmp_path, app):
 
 def test_first_use_once_and_full_guide_on_demand(window):
     g = window.guide_button
-    assert g.tour.isVisible() and len(g.tour.steps) == 9
+    assert g.tour.isVisible() and len(g.tour.steps) == 5
     assert g.tour.steps[0].target is window.add_files_button
     g.tour.skip.click()
     g._first_use()
@@ -41,7 +41,7 @@ def test_first_use_once_and_full_guide_on_demand(window):
     assert g.tour.isVisible() and g.tour.steps == g.steps
     for step in g.tour.steps:
         assert step.target.isVisibleTo(window)
-    assert g.tour.steps[-1].target is window.delete_button
+    assert g.tour.steps[-1].target is window.tools
 
 
 def test_launcher_keeps_runs_below_tracks_and_progress_on_the_right(window):
