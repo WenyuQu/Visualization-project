@@ -1,8 +1,8 @@
-# ULM App 2.1.1
+# ULM App 2.2
 
-**[Build and test 2.1.1 from source](#build-from-source)** to use the corrected Windows build script and run all 319 tests. The portable download still runs the same 2.1 desktop app.
+The Windows download includes the full app. Version 2.2 adds progress and cancellation while the viewer opens, faster switching between five styles and a two-click projected ruler. Extract into a new folder and use **Change workspace…** to reopen your existing runs.
 
-[**Download the 2.1 Windows x64 ZIP**](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.1/ULM_App2.1.zip) (731 MiB) · [User guide (PDF)](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.1/ULM_App2.1_User_Guide.pdf) · [Release notes](https://github.com/WenyuQu/Visualization-project/releases/tag/ULM_App2.1) · [2.1.1 source and builder](https://github.com/WenyuQu/Visualization-project/tree/ULM_App2.1.1)
+[**Download the 2.2 Windows x64 ZIP**](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.2/ULM_App2.2.zip) (707 MiB) · [User guide (PDF)](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.2/ULM_App2.2_User_Guide.pdf) · [Release notes](https://github.com/WenyuQu/Visualization-project/releases/tag/ULM_App2.2) · [2.2 source and builder](https://github.com/WenyuQu/Visualization-project/tree/ULM_App2.2)
 
 ULMvis visualises ultrasound localisation microscopy (ULM) recordings. Load microbubble tracks from MATLAB files, follow a bubble through a vessel and compare its path with a reconstructed 3D surface.
 
@@ -10,8 +10,8 @@ ULMvis visualises ultrasound localisation microscopy (ULM) recordings. Load micr
 
 ## Start the Windows app
 
-1. Download **ULM_App2.1.zip** above. It includes Python, the rendering libraries, the reconstruction worker and the illustrated guide. GitHub’s automatic **Source code** archives omit these dependencies.
-2. Extract the entire ZIP to a short, writable local path. Open the **ULM_App2.1** folder and double-click **ULM App.exe**. You can also run **START_ULM_APP.cmd**.
+1. Download **ULM_App2.2.zip** above. It includes Python, the rendering libraries, the reconstruction worker and the illustrated guide. GitHub’s automatic **Source code** archives omit these dependencies.
+2. Extract the entire ZIP to a short, writable local path. Open the **ULM_App2.2** folder and double-click **ULM App.exe**. You can also run **START_ULM_APP.cmd**.
 3. Press **F1** for the quick guide. The workspace starts empty. Try the demo below or use **Add files** to select your own MAT files.
 
 ## Try the demo
@@ -30,14 +30,14 @@ For your own recordings, select up to 168 MAT files. **Render only** opens the m
 
 | Task | Controls |
 | --- | --- |
-| Rotate, zoom and focus | Drag to rotate and scroll to zoom. Left-click to focus in six of the seven styles. **Spectral flow** keeps all depths in focus. |
+| Rotate, zoom and focus | Drag to rotate and scroll to zoom. Left-click to focus in **Side lighting**, **Clear**, **Vessels** and **Cinematic**. **Flow** keeps all depths in focus. |
 | Switch preview quality | Press **F8** to switch between **Standard** (default) and **Lite**. Lite keeps current bubbles, limits trails to eight previous frames and adapts the refresh rate. |
 | Inspect one bubble | Right-click outside measurement mode. The white line connects consecutive samples and leaves gaps open. Close **Track Inspector** with **Done**, **×** or **Esc** to clear the line and ring. |
 | Check the recorded positions | Hold **V** to hide trails, interpolation and the surface. Release it to restore the view. |
-| Measure a distance | Choose **Measure distance**, then right-click two points. The default measurement is projected onto the viewing plane. |
+| Measure a distance | Choose **Measure distance** and click A and B anywhere to measure their projected separation. **Flow** switches to orthographic projection while the ruler is active. Press **Esc** to restore perspective. For a spatial distance choose **3D · Bubbles only** and right-click two measured samples. |
 | Save a result | Use **Save image…** for a PNG or TIFF, **Export film…** for an MP4, or **Ctrl+S** for a project. Keep the run cache with the project. |
 
-[Detailed controls and input formats](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1.1/apps/ULM_App2.1/README.md) · [Direction maps](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1.1/apps/ULM_App2.1/DIRECTION_MAPS.md) · [Measurements](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1.1/apps/ULM_App2.1/MEASUREMENT.md) · [Reconstruction plug-ins](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1.1/apps/ULM_App2.1/reconstruction/plugins/README.md)
+[Detailed controls and input formats](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.2/apps/ULM_App2.2/README.md) · [Direction maps](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.2/apps/ULM_App2.2/DIRECTION_MAPS.md) · [Measurements](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.2/apps/ULM_App2.2/MEASUREMENT.md) · [Reconstruction plug-ins](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.2/apps/ULM_App2.2/reconstruction/plugins/README.md)
 
 ## Run the tests
 
@@ -47,47 +47,48 @@ For the builder and app tests together, follow [Build from source](#build-from-s
 .\runtime\python.exe -I -B -X utf8 run_tests.py
 ```
 
-The 2.1 Windows release passed **310 tests**. Look for **27 tests** followed by **OK** for the reconstruction worker and **283 passed** for the desktop suite. The integration test checks that an invalid coordinate is reported with its location, then completes a fresh run with valid tracks. [View the Windows checks for 2.1](https://github.com/WenyuQu/Visualization-project/commit/75dd0b6105f4475c3a7fe4a310935bafbb8afdb4/checks).
+Expect **379 app tests** across both runtimes. Look for **27 tests** and **OK** for the reconstruction worker, followed by **352 passed** for the desktop suite. A separate set of nine checks covers the Windows builder. The integration test reports the location of an invalid coordinate and then completes a fresh run with valid tracks.
 
 ## Build from source
 
-For a fresh Windows build and all **319 tests**, use [ULM_App2.1.1](https://github.com/WenyuQu/Visualization-project/tree/ULM_App2.1.1). This tag adds clearer build errors and nine tests for failed builds. The Windows ZIP supplies the runtime, native libraries and user guide. The default branch contains the modular Python package.
+For a fresh Windows build and all **388 tests**, use [ULM_App2.2](https://github.com/WenyuQu/Visualization-project/tree/ULM_App2.2) with the matching Windows ZIP. The ZIP supplies the Python runtimes, native libraries and user guide. The checkout supplies the code, shader sources and tests.
 
 1. On Windows x64, install Git and Python 3.14 with the `py` launcher. Sign in to GitHub with access to this repository.
-2. Save [ULM_App2.1.zip](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.1/ULM_App2.1.zip) in a new, writable local folder, for example `D:\ULM`. Keep the folder path short because some Qt filenames are long. Leave the ZIP unopened. Open PowerShell there, even if you already cloned `main`.
-3. Paste the whole block. It stops at the first failed command. PowerShell prints **ULM_App2.1.1** before assembly. A *detached HEAD* message is normal for a tag.
+2. Save [ULM_App2.2.zip](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.2/ULM_App2.2.zip) in a new, writable local folder, for example `D:\ULM`. Keep the folder path short because some Qt filenames are long. Leave the ZIP unopened. Open PowerShell there, even if you already cloned `main`.
+3. Paste the whole block. It stops at the first failed command. PowerShell prints **ULM_App2.2** before assembly. A *detached HEAD* message is normal for a tag.
 
 ```powershell
 & {
-    git clone --depth 1 --branch ULM_App2.1.1 https://github.com/WenyuQu/Visualization-project.git ULM211-src
+    git clone --depth 1 --branch ULM_App2.2 https://github.com/WenyuQu/Visualization-project.git ULM22-src
     if ($LASTEXITCODE -ne 0) { return }
-    $sourceTag = git -C .\ULM211-src describe --tags --exact-match HEAD
-    if ($sourceTag -ne 'ULM_App2.1.1') { throw 'Check the source tag and retry in a new folder.' }
+    $sourceTag = git -C .\ULM22-src describe --tags --exact-match HEAD
+    if ($sourceTag -ne 'ULM_App2.2') { throw 'Check the source tag and retry in a new folder.' }
     Write-Output $sourceTag
-    py -3.14 -B .\ULM211-src\scripts\assemble_desktop.py .\ULM_App2.1.zip .\ULM211-app
+    py -3.14 -B .\ULM22-src\scripts\assemble_desktop.py .\ULM_App2.2.zip .\ULM22-app
     if ($LASTEXITCODE -ne 0) { return }
-    .\ULM211-app\runtime\python.exe -I -B -X utf8 -m pytest -q -p no:cacheprovider .\ULM211-src\tests_modular\test_assemble_desktop.py
+    .\ULM22-app\runtime\python.exe -I -B -X utf8 -m pytest -q -p no:cacheprovider .\ULM22-src\tests_modular\test_assemble_desktop.py
     if ($LASTEXITCODE -ne 0) { return }
-    .\ULM211-app\runtime\python.exe -I -B -X utf8 .\ULM211-app\run_tests.py
+    .\ULM22-app\runtime\python.exe -I -B -X utf8 .\ULM22-app\run_tests.py
 }
 ```
 
-The builder verifies the ZIP checksum and takes the Windows binaries and guide from it. It copies the source, shaders and tests from the checkout. Expect **9 passed** for the builder, **27 tests** and **OK** for reconstruction, then **283 passed** for the desktop app. Open **ULM App.exe** inside **ULM211-app** to run this build.
+The builder verifies the ZIP checksum and takes the Windows binaries and guide from it. It copies the source, shaders and tests from the checkout. Expect **9 passed** for the builder, **27 tests** and **OK** for reconstruction, then **352 passed** for the desktop app. Open **ULM App.exe** inside **ULM22-app** to run this build.
 
 ## Troubleshooting
 
 | Symptom | What to do |
 | --- | --- |
-| The builder cannot find or verify the ZIP | Check the filename and working folder. Download **ULM_App2.1.zip** from the [2.1 release](https://github.com/WenyuQu/Visualization-project/releases/tag/ULM_App2.1). Retry from a fresh folder. Verify the [SHA-256](https://github.com/WenyuQu/Visualization-project/blob/ULM_App2.1.1/apps/ULM_App2.1/README.md#verify-the-windows-download). |
+| The builder cannot find or verify the ZIP | Check the filename and working folder. Download **ULM_App2.2.zip** from the [2.2 release](https://github.com/WenyuQu/Visualization-project/releases/tag/ULM_App2.2). Retry from a fresh folder. Check the [SHA-256 sums](https://github.com/WenyuQu/Visualization-project/releases/download/ULM_App2.2/SHA256SUMS.txt). |
 | The builder reports `Cannot access` with a long Qt path | Use a shorter local folder such as `D:\ULM`. Copy the ZIP there, open PowerShell in that folder and repeat the block. |
 | A source or build folder already exists | Keep your previous files. Copy the ZIP into a new folder and run the block there. |
 | A MAT file fails to load | Open **Show details** for the file, track and point where available. Correct a copy of the input and start a new run. Keep the original file intact. |
 | Processing stops or storage runs out | Restore access or free space, then choose **Continue** under **Previous runs**. Completed stages are kept. |
-| Playback is slow | Press **F8** to try **Lite**. It fits the preview within 1920 × 1080. Figures and films retain the requested export dimensions. |
+| The viewer takes time to open | Check the stage and elapsed time in **Opening viewer**. You can cancel during the first three steps. Reopening a run from the same launcher reuses the loaded libraries. The first use of **Reconstructed vessels** loads the surface. |
+| Playback is slow | Press **F8** to try **Lite**. It limits the preview to 1080p and shortens trails. Exports keep full quality. |
 
 ## Other tools in this repository
 
-The modular Python package supports command-line analysis and representative-flow animation. Its Windows and macOS setup instructions apply to that package. The 2.1 portable application runs on Windows x64.
+The modular Python package supports command-line analysis and representative-flow animation. Its Windows and macOS setup instructions apply to that package. The 2.2 portable application runs on Windows x64.
 
 - **Installation and examples** — [Windows development](docs/developer_guide.md) · [macOS setup](docs/macos_guide.md) · [macOS validation](docs/macos_validation.md) · [Earlier bilingual quick start](https://github.com/WenyuQu/Visualization-project/blob/c86957abb60dd7d75071912f217eb1b69d12a77f/README.md)
 - **Other viewers and pipelines** — [Modular launcher](docs/app_guide.md) · [Fitted flow](docs/fittedflow_guide.md) · [Rat-brain viewer](rendering/rat_brain_viewer/README.md) · [Bubble Flow Viewer](https://github.com/WenyuQu/Visualization-project/blob/main/bubble-flow-viewer/README.md)

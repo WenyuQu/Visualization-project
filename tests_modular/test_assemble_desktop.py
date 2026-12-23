@@ -40,7 +40,7 @@ def test_bad_archive_explains_how_to_retry(tmp_path, case, hint):
     elif case == "empty":
         archive.touch()
     error = run_builder(archive, output)
-    assert hint in error and "ULM_App2.1.zip" in error
+    assert hint in error and "ULM_App2.2.zip" in error
     assert not output.exists()
 
 
