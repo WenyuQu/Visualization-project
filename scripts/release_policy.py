@@ -25,7 +25,7 @@ RAT_BRAIN_SOURCE_SUFFIXES = {".py", ".cpp", ".h", ".hlsl"}
 
 
 # The Windows app is a versioned source snapshot. Runtime libraries ship only as release assets.
-WINDOWS_APP = Path("apps/ULM_App2.1")
+WINDOWS_APP = Path("apps/ULM_App2.2")
 WINDOWS_APP_FILES = {
     "AUTO_TOUR.md",
     "DIRECTION_MAPS.md",
@@ -34,6 +34,7 @@ WINDOWS_APP_FILES = {
     "reconstruction/plugins/README.md",
     "VERSION.txt",
     "rendering/rat_brain_viewer/app/build_studio.cmd",
+    "rendering/rat_brain_viewer/app/build_styles.cmd",
     ".gitattributes",
     "README.md",
     "README.txt",

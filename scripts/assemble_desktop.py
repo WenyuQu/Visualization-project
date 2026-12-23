@@ -10,7 +10,7 @@ import zipfile
 
 from release_policy import WINDOWS_APP, windows_app_source
 
-RELEASE_SHA256 = "7b4d544a5fbef45189c55c16d4d5bc801b8e51fc905690922d226927586fc9d4"
+RELEASE_SHA256 = "8c915c0e3d78611d39ec514a3231c17ca4ff20762181d2a93f5f663cd350c8b1"
 RELEASE_ZIP = f"{WINDOWS_APP.name}.zip"
 ROOT = Path(__file__).resolve().parents[1]
 
