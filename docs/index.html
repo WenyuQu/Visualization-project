@@ -720,7 +720,7 @@ html:has(dialog[open]){overflow:hidden}
 #purpose .shots button{padding:14px 0;font-size:clamp(11px,3.2vw,14px)}
 #purpose .shots small{display:inline;margin-right:3px}
 }
-</style></head>
+</style><style>@media(min-width:760px) and (max-width:1220px) and (min-height:550px){#viewer .mmKey:not([hidden]){left:var(--pad);transform:none;top:calc(var(--nav) + 28px)}}</style><style>#research .reuse p{border-left:2px solid #849ae8;padding-left:16px;margin:18px 0}#research .reuse strong{display:block;color:#eff2ff;margin-bottom:4px}#validation small{display:block;color:#b2bbd7;margin-bottom:28px}#validation h3{font-size:clamp(23px,3vw,34px)}</style></head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols">
   <symbol id="brand" viewBox="0 0 44 38">
@@ -896,8 +896,8 @@ html:has(dialog[open]){overflow:hidden}
 <div class="proof">
 <div><b>Customer requirement</b><b>Our solution</b><b>Evidence</b></div>
 <div><strong>Separate overlapping paths</strong><p>Rotate the cyan and pink tracks together to reveal depth hidden by a flat projection.</p><button data-demo="1">Rotate both tracks ↗</button></div>
-<div><strong>Follow one bubble</strong><p>Scrub 518 ms of motion. White dots mark detections. The bubble disappears during gaps.</p><button data-demo="3">Inspect track 664 ↗</button></div>
-<div><strong>Compare speeds</strong><p>Use one scale for every track. Read the median speed even when a track exceeds the gold threshold.</p><button data-demo="speed">Read a speed ↗</button></div>
+<div><strong>Follow one bubble</strong><p>Follow the white path for 518 ms. Pause to inspect a detection or choose Show all to return to the scan.</p><button data-demo="bubble">Track a bubble ↗</button></div>
+<div><strong>Compare speeds</strong><p>Compare blue and gold tracks on one mm/s scale. Select a track to read its median speed.</p><button data-demo="speed">Compare flow speeds ↗</button></div>
 <div><strong>Assess vessel boundaries</strong><p>Compare the surface and tracks, then test three methods against a simulated vessel with known dimensions.</p><button data-panel="validation">Explore validation ↗</button></div>
 <div><strong>Recreate the reference shot</strong><p>Move from a rotating volume to a branch using GPU rendering. Compare framing, motion and detail.</p><button data-goto="results">Compare films ↓</button></div>
 </div>
@@ -1086,9 +1086,19 @@ html:has(dialog[open]){overflow:hidden}
 <p>Rotation separates paths that overlap on a flat image. Adding time shows which way a bubble moves and when it disappears from view.</p>
 <h3>Test a vessel’s shape</h3><p>Compare the estimated wall with the original tracks. A centreline helps trace a branch while the overlay shows where observations are sparse.</p>
 <h3>Keep the analysis reproducible</h3><p>Researchers can reopen completed runs, return to a saved viewpoint and export a film for colleagues. Local processing keeps private recordings on the research computer.</p>
-<h3>Reuse work</h3><p>Cached data reduce repeat processing. Reconstruction plug-ins let the team test new methods without rebuilding the viewer.</p>
+<h3>Sustainability &amp; future development</h3>
+<div class="reuse"><p><strong>Reuse computation</strong>Reopen the same recordings with unchanged calibration and ULMvis skips decoding. Matching reconstruction settings let you reuse the saved surface too.</p>
+<p><strong>Maintain one method at a time</strong>Each reconstruction plug-in sits apart from the viewer. Developers can fix one method without rewriting playback or rendering.</p>
+<p><strong>Extend the toolkit</strong>Future teams could add a method for smaller vessels and compare its output using the same overlays and measurement tools.</p></div>
 <button class="pill dismiss2">Continue exploring</button></div>
-<div id="validation"><div class="tag">Reconstruction validation</div><h2>How close is the wall?</h2>
+<div id="validation"><div class="tag">Reconstruction validation</div><h2>How much of the vessel did we recover?</h2>
+<p>Jerman covered 99% or more of the simulated vessel in both tests, but also included more space outside it. With 63 tracks, Jerman achieved the best overall overlap (Dice). With 239, Adaptive led.</p>
+<div class="tabwrap"><table><thead><tr><th>Tracks · Method</th><th>Dice</th><th>Coverage</th><th>Precision</th></tr></thead><tbody><tr><th>63 · Jerman</th><td>0.769</td><td>99.0%</td><td>62.8%</td></tr><tr><th>63 · Speed Map</th><td>0.675</td><td>51.8%</td><td>96.9%</td></tr><tr><th>63 · Adaptive</th><td>0.692</td><td>53.8%</td><td>97.0%</td></tr><tr><th>239 · Jerman</th><td>0.749</td><td>99.6%</td><td>60.0%</td></tr><tr><th>239 · Speed Map</th><td>0.757</td><td>61.8%</td><td>97.6%</td></tr><tr><th>239 · Adaptive</th><td>0.811</td><td>69.3%</td><td>97.8%</td></tr></tbody></table></div>
+<p>Coverage measures how much of the reference vessel we found. Precision measures how much of our reconstruction fell inside it.</p>
+<details><summary>Test conditions and reproducibility</summary><p>We ran all three methods on two simulated observations of the same branching vessel (Group1_data01, N015 and N050). We compared masks on a shared 20 µm grid per case. Adaptive also used simulated bubble identities.</p>
+<p>Our Jerman masks matched Wenyu Qu’s recorded counts of 6,129 and 6,456 voxels. His Python 3.12 and 3.14 tests reproduced masks, meshes and branch diameters exactly. We calculated the scores above separately.</p>
+<small>Project commits · d2a5a98 and 06c83a7</small></details>
+<h3>How close is the wall?</h3>
 <p>We tested 10,576 fragments from 200 simulated bubbles in a Y-shaped vessel. Its inlet measures 4 mm and both branches measure 3 mm.</p>
 <div class="gains"><div><b>+22.4%</b>Volume overlap</div><div><b>−63.5%</b>Left diameter error</div></div>
 <p>Both changes compare Adaptive with Speed Map. Adaptive estimates local widths using simulated bubble identities. The desktop app uses Jerman by default and can work directly from track fragments.</p>
@@ -1097,6 +1107,7 @@ html:has(dialog[open]){overflow:hidden}
 <div class="tabwrap"><table><thead><tr><th>Method</th><th>Dice ↑</th><th>HD95 (mm) ↓</th><th>Inlet</th><th>Left</th><th>Right</th></tr></thead><tbody><tr><th>Speed Map</th><td>0.434</td><td>1.29</td><td>48.3%</td><td>43.3%</td><td>51.7%</td></tr><tr><th>Adaptive</th><td>0.531</td><td>1.23</td><td>48.3%</td><td>15.8%</td><td>51.7%</td></tr><tr><th>Jerman</th><td>0.195</td><td>1.34</td><td>66.8%</td><td>66.8%</td><td>69.5%</td></tr></tbody></table></div>
 <p>Dice measures volume overlap, up to 1. HD95 measures boundary distance. The last three columns show absolute diameter errors. Jerman produced narrower, more fragmented structures here. This single fork cannot establish accuracy in human vessels.</p>
 <details><summary>How we compared the methods</summary><p>Speed Map thresholds a smoothed speed field. Adaptive refines cross-sections. We sampled the 20 μm Jerman mask at the same 0.192 mm grid centres as the other masks. Resampling can miss fine structures. We used the larger directional 95th percentile between boundary centres and derived equivalent diameters from median cross-sectional areas.</p></details>
+
 <button class="pill dismiss2">Return to the page</button></div>
 <div id="photo"><img alt="ULM App 2.1 interface" id="bigshot"></div>
 </dialog>
@@ -6003,7 +6014,8 @@ for(const el of all('#research .dismiss,#research .dismiss2'))el.onclick=()=>res
 research3.onclick=e=>{if(e.target===research3){const r=research3.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)research3.close()}};
 let return3=null;
 for(const b of all('[data-demo]'))b.onclick=()=>{
- if(b.dataset.demo==='speed'){openViewer(false,true);return}
+ if(b.dataset.demo==='bubble'){openViewer(false,true);return}
+ if(b.dataset.demo==='speed'){openViewer();moveTo(overview(),0);viewLayer='tracks';staticMap=true;follow=null;refresh();request();return}
  const y=scrollY;return3=()=>{window.scrollTo({top:y,behavior:'instant'});readScroll();progress=target;b.focus({preventScroll:true});request()};
  $('#back3').hidden=false;
  if(b.dataset.demo==='1')chooseComparison(false);
