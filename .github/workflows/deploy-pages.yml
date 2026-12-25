@@ -1,0 +1,57 @@
+name: Deploy ULMvis to Cloudflare Pages
+on:
+  push:
+    branches: [websites]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ulmvis-viewer-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'WenyuQu/Visualization-project'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: docs
+
+      - name: Stage only the public site
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/site/assets"
+          test -s docs/index.html && test ! -L docs/index.html || exit 1
+          cp docs/index.html "$RUNNER_TEMP/site/"
+          for file in orbit.jpg focus.jpg whole-volume.mp4 whole-volume.webm closer-view.mp4 closer-view.webm vessel-focus.mp4 track-overview.png vessel-comparison.png s1-jerman-v3.bin; do
+            test -s "docs/assets/$file"
+            test ! -L "docs/assets/$file"
+            cp "docs/assets/$file" "$RUNNER_TEMP/site/assets/"
+          done
+          test -z "$(find "$RUNNER_TEMP/site" -type f -size +26214400c -print -quit)"
+
+      - name: Check deployment settings
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$ACCOUNT" ]; then
+            echo "::error::Set the CLOUDFLARE_API_TOKEN secret and CLOUDFLARE_ACCOUNT_ID variable, then rerun this job."
+            exit 1
+          fi
+
+      - name: Install Wrangler
+        run: npm install --prefix "$RUNNER_TEMP/cli" --no-audit --no-fund wrangler@4.176.0
+
+      - name: Publish to ulmvis-viewer.pages.dev
+        working-directory: ${{ runner.temp }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # main is the production label on Pages. The GitHub source is websites.
+          ./cli/node_modules/.bin/wrangler pages deploy site --project-name ulmvis-viewer --branch main --commit-hash "$GITHUB_SHA"
