@@ -27,7 +27,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/site/assets"
           test -s docs/index.html && test ! -L docs/index.html || exit 1
           cp docs/index.html "$RUNNER_TEMP/site/"
-          for file in orbit.jpg focus.jpg whole-volume.mp4 whole-volume.webm closer-view.mp4 closer-view.webm vessel-focus.mp4 track-overview.png vessel-comparison.png s1-jerman-v3.bin; do
+          for file in orbit.jpg focus.jpg whole-volume.mp4 closer-view.mp4 vessel-focus.mp4 track-overview.png vessel-comparison.png s1-jerman-v3.bin; do
             test -s "docs/assets/$file"
             test ! -L "docs/assets/$file"
             cp "docs/assets/$file" "$RUNNER_TEMP/site/assets/"
