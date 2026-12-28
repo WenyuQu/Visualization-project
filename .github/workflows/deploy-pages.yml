@@ -32,6 +32,17 @@ jobs:
             test ! -L "docs/assets/$file"
             cp "docs/assets/$file" "$RUNNER_TEMP/site/assets/"
           done
+          mkdir -p "$RUNNER_TEMP/site/assets/fork71"
+          for n in 10 20 40 100 300 500 1000; do
+            for s in 0 5 10 20; do
+              for d in 0 10 20; do
+                model="docs/assets/fork71/N${n}_s${s}_d${d}.json"
+                test -s "$model"
+                test ! -L "$model"
+                cp "$model" "$RUNNER_TEMP/site/assets/fork71/"
+              done
+            done
+          done
           test -z "$(find "$RUNNER_TEMP/site" -type f -size +26214400c -print -quit)"
 
       - name: Check deployment settings
