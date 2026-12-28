@@ -1312,7 +1312,7 @@ dialog#research #photo img{display:block;object-fit:contain;max-height:min(calc(
     <section class="chapter second" id="echoes" aria-hidden="true" inert="" style="opacity: 0; transform: translate3d(0px, calc(-50% + 60.2px), 0px);">
       <div class="sectionTitle"><span>01</span>Jerman · VesselVio</div>
       <h2>From tracks<br><span class="tint">to vessels.</span></h2>
-<p id="stepText" aria-live="polite">Our Jerman-based reconstruction pipeline estimates vessel walls. Compare the moving tracks with the surface to see where they agree.</p>
+<p id="stepText" aria-live="polite">Compare moving tracks with the smoothed Jerman surface. The 54 links inferred from tracks are for display only and excluded from validation.</p>
       <div class="seg" id="mode" role="group" aria-label="Reconstruction layers">
         <button data-layer="tracks" aria-pressed="false">Tracks</button>
 <button data-layer="votes" aria-pressed="false">Density</button>
@@ -1671,7 +1671,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
   <div id="guide">
     <h3>Explore the scan</h3><p>Choose Explore scan. Drag to rotate, pinch or scroll to zoom, then drag to pan. Tap magnification to reset.</p>
     <h3>Inspect a bubble</h3><p>Tap a path or choose Follow one. Space pauses. Show all restores the scan. Escape exits.</p>
-    <h3>Compare layers</h3><p>Flow animates bubbles. Vessel map combines paths. Overlay adds tracks to Surface. Density controls point count.</p>
+    <h3>Compare layers</h3><p>Flow animates bubbles. Vessel map combines paths. Overlay adds tracks to Surface, which includes 54 inferred links. Density controls point count.</p>
     <h3>Save a copy</h3><p>Open the saved HTML in a browser.</p>
   </div>
   <div id="download">
@@ -5966,7 +5966,7 @@ async function embeddedMesh(){
 }
 function surfaceBytes(){
  if(!surfaceLoad)surfaceLoad=(async()=>{
-   const res=packedSurface?new Response(await embeddedMesh()):await fetch('assets/s1-jerman-v3.bin');
+   const res=packedSurface?new Response(await embeddedMesh()):await fetch('assets/s1-jerman-v3.bin?surface=B54');
    if(!res.ok)throw Error('Surface '+res.status);
    return await res.blob()
  })().catch(error=>{surfaceLoad=null;throw error});
@@ -5981,7 +5981,7 @@ const prepareMesh=()=>{
  meshDraw=(cam,w,h,weight)=>{status.hidden=weight<=0};
  surfaceBytes().then(async blob=>{
    const raw=await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-   if(raw.byteLength!==32576006)throw Error('Incomplete mesh');
+   if(raw.byteLength!==28594370)throw Error('Incomplete mesh');
    meshDraw=createSurface($('#mesh'),raw);status.remove();request()
  }).catch(()=>{surfaceLoad=null;status.disabled=false;status.textContent='Retry vessel surface';status.onclick=()=>{status.remove();meshDraw=null;request()}});
  return meshDraw
@@ -6456,8 +6456,8 @@ function refresh(){
   all('[data-preset]').forEach((b,i)=>{b.textContent=(type?['Front','Top','Side']:['Side','Top','Front'])[i];b.setAttribute('aria-pressed',i===preset)});
   let label;
   if(follow)label=type?'Track '+(follow.id+1)+' · '+follow.path.mmps.toFixed(1)+' mm/s · '+round(1000*(follow.path.n-1)/222)+' ms recorded':'Simulated route · Tap another branch';
-  else if(viewLayer==='lines')label='VesselVio · S1 centerlines';else if(viewLayer==='surface')label='Jerman · S1 surface';
-  else if(viewLayer==='overlay')label='Flow and estimated surface';
+  else if(viewLayer==='lines')label='VesselVio · S1 centerlines';else if(viewLayer==='surface')label='Jerman · Smoothed S1 surface with inferred links';
+  else if(viewLayer==='overlay')label='Flow · Smoothed surface with inferred links';
   else if(staticMap)label=type?'Accumulated ultrasound tracks':'Simulated paths';
   else label=(zoom>1.06?'Drag to pan':'Drag to rotate')+(type?' or tap a track':' or tap a branch');
   if($('#note').textContent!==label)$('#note').textContent=label
@@ -7239,9 +7239,9 @@ for(const b of all('[data-demo]'))b.onclick=()=>{
 const steps3={
  tracks:'Start with 2,294 tracks. Colour compares the median speed of each bubble over its observed path.',
  votes:'Each track contributes one vote per 20 μm cell it visits. Brighter regions show more support in this projection.',
- surface:'Our Jerman-based reconstruction pipeline enhances tube-like regions at four scales and extracts an estimated vessel wall.',
+ surface:'Our Jerman-based pipeline estimates vessel walls. This smoothed display filters small fragments and adds 54 inferred links across short gaps.',
  lines:'VesselVio traces the centre of each segmented branch. Breaks show where the model did not connect the tracks.',
- overlay:'Our Jerman-based reconstruction pipeline estimates vessel walls. Compare the moving tracks with the surface to see where they agree.'
+ overlay:'Compare moving tracks with the smoothed Jerman surface. The 54 links inferred from tracks are for display only and excluded from validation.'
 };
 let timer3=null,processIndex4=-1,deadline4=0,remaining4=0;
 function stop3(){
