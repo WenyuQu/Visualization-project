@@ -1,0 +1,490 @@
+{
+  "schema": "ulmvis-config-1.0",
+  "name": "flow",
+  "paths": {
+    "dataset": "outputs/ulmvis/tracks",
+    "analysis": "outputs/ulmvis/analysis",
+    "scene": "outputs/ulmvis/scene",
+    "exports": "outputs/ulmvis/exports"
+  },
+  "data": {
+    "sources": [
+      "tracks.zip"
+    ],
+    "source_file": "tracks.zip!tracks/tracks_001.mat",
+    "raw_cache": "cache/ulmvis/mat",
+    "max_tracks": 1000000,
+    "max_input_points": 7000000,
+    "max_mat_bytes": 268435456,
+    "max_time_gap_s": 0.01,
+    "sampling_strategy": "first",
+    "seed": 20261011
+  },
+  "flow": {
+    "max_edge_length_mm": 0.15,
+    "seed": 20261011,
+    "particle_budget": 45000,
+    "max_particles_per_path": 2,
+    "coverage_cell_mm": 0.35,
+    "static_point_budget": 500000,
+    "static_lod_cell_mm": 0.1,
+    "playback_time_scale": 0.02,
+    "duration_display_s": 15.0,
+    "fps": 30,
+    "fade_fraction": 0.08,
+    "tail_fraction": 0.15,
+    "tail_samples": 3
+  },
+  "rendering": {
+    "schema": "d8r2-display-1.0",
+    "base_C": {
+      "mapper": "gaussian",
+      "static_scale_mm": 0.018,
+      "head_scale_mm": 0.026,
+      "tail_scale_mm": 0.013,
+      "static_alpha": 0.3,
+      "head_alpha": 0.95,
+      "emissive": false,
+      "depth_cue": true,
+      "depth_floor_static": 0.45,
+      "depth_floor_dynamic": 0.75,
+      "aa": "ssaa",
+      "edl": false,
+      "dof": false,
+      "focal_disk_mm": 0.035,
+      "peeling": false,
+      "sigma_pixels": {
+        "static": 0.85,
+        "head": 1.8,
+        "tail": 0.6
+      },
+      "gaussian_defocus_px": 0.65,
+      "pixel_reference_height": 540
+    },
+    "original_color_scale": {
+      "mode": "speed",
+      "limits_mm_s": [
+        3.4350592116729914,
+        111.86763978482065
+      ],
+      "title": "V_total representative (mm/s) | track L/T",
+      "source_statistics": {
+        "range_origin": "frozen verified D6 range; numerical endpoints retained",
+        "quantity": "per-path L/sum(original valid dt), static and synthetic equal",
+        "not_cross_section_or_voxel_time_mean": true,
+        "below_range_paths": 580,
+        "above_range_paths": 40
+      },
+      "rgb_stops": [
+        [
+          15,
+          70,
+          255
+        ],
+        [
+          0,
+          195,
+          255
+        ],
+        [
+          170,
+          65,
+          215
+        ],
+        [
+          255,
+          105,
+          25
+        ],
+        [
+          255,
+          220,
+          35
+        ]
+      ],
+      "stop_positions": [
+        0.0,
+        0.12,
+        0.32,
+        0.55,
+        1.0
+      ]
+    },
+    "support": {
+      "radius_mm": 0.12,
+      "neighbor_cap": 64,
+      "batch_size": 10000,
+      "density_percentile": 90,
+      "track_count_percentile": 90,
+      "length_percentile": 75,
+      "length_reference_mm": 0.15,
+      "weights": [
+        0.4,
+        0.35,
+        0.25
+      ],
+      "isolated_multiplier": 0.35,
+      "boundary_margin_mm": 0.2,
+      "boundary_multiplier": 0.85,
+      "flagged_turn_multiplier": 0.8,
+      "high_threshold": 0.74,
+      "mid_threshold": 0.48,
+      "high_min_tracks": 3,
+      "mid_min_tracks": 2,
+      "global_mid_threshold": 0.68,
+      "closeup_mid_threshold": 0.42,
+      "global_high_threshold": 0.84,
+      "closeup_high_threshold": 0.74
+    },
+    "cameras": {
+      "global": {
+        "camera_contract_version": "1.0",
+        "position": [
+          19.981149842684385,
+          19.935851266329404,
+          29.47789995903265
+        ],
+        "focal_point": [
+          0.02710866928100586,
+          -0.01818990707397461,
+          9.523858785629272
+        ],
+        "view_up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "parallel_projection": true,
+        "parallel_scale": 8.945151943352457,
+        "view_angle": 30.0,
+        "clipping_range": [
+          16.461536794170602,
+          57.41536083806054
+        ],
+        "window_size": [
+          1600,
+          1200
+        ],
+        "gaussian_scale_mm": 0.015,
+        "point_size": 0.8,
+        "actor_scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "coordinate_unit": "mm",
+        "layer_display_parameters": {
+          "active_heads": {
+            "mapper": "NativeSphereMapper",
+            "vtk_mapper": "vtkOpenGLSphereMapper",
+            "built_in_circular_splat": false,
+            "emissive": null,
+            "gaussian_scale_mm": 0.015,
+            "actor_opacity": 1.0,
+            "actor_scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "scalar_visibility": false,
+            "color_mode": "direct",
+            "opacity_array": null,
+            "point_size": 0.8,
+            "display_radius_mm": 0.015,
+            "lighting": true,
+            "size_semantics": "world-mm sphere imposter display radius; not measured bubble radius"
+          }
+        },
+        "eye_dome_lighting": false
+      },
+      "closeup": {
+        "position": [
+          2.914951893772872,
+          10.676365241836468,
+          14.76428958258494
+        ],
+        "focal_point": [
+          0.9746668934822083,
+          0.9749402403831482,
+          13.309075832366943
+        ],
+        "view_up": [
+          -0.41856772606671344,
+          -0.052288319781114964,
+          0.9066790999630512
+        ],
+        "parallel_projection": true,
+        "parallel_scale": 1.5639772178059084,
+        "view_angle": 30.0,
+        "clipping_range": [
+          0.01,
+          30.0
+        ],
+        "orientation_basis": "PCA major-axis display alignment"
+      }
+    },
+    "roi_bounds_mm": [
+      [
+        -0.17499999999999982,
+        2.125
+      ],
+      [
+        0.7250000000000001,
+        1.225
+      ],
+      [
+        12.325000000000001,
+        14.325000000000001
+      ]
+    ],
+    "resolution": [
+      1920,
+      1080
+    ],
+    "comparison_resolution": [
+      1280,
+      720
+    ],
+    "fps": 30,
+    "demo_duration_s": 6,
+    "final_duration_s": 12,
+    "comparison_frame": 225,
+    "partition_labels": {
+      "0": "low hidden",
+      "1": "detail",
+      "2": "structure"
+    },
+    "previous_roi_bounds_mm": [
+      [
+        2.7,
+        6.1000000000000005
+      ],
+      [
+        -5.25,
+        -3.5500000000000003
+      ],
+      [
+        9.100000000000001,
+        12.5
+      ]
+    ],
+    "display_ranges_from_retained_points": {
+      "comparison": {
+        "P5_P95": [
+          6.646243795255867,
+          62.53582883725952
+        ],
+        "P2_P98": [
+          4.990333814753792,
+          78.14277648968645
+        ],
+        "P10_P99": [
+          8.54503617392645,
+          88.41500419609102
+        ]
+      },
+      "global": {
+        "P5_P95": [
+          7.575180598710287,
+          67.28026416871204
+        ],
+        "P2_P98": [
+          5.708335404817582,
+          82.59294586944249
+        ],
+        "P10_P99": [
+          9.712379228220625,
+          91.75721493367115
+        ]
+      },
+      "closeup": {
+        "P5_P95": [
+          10.012142719321174,
+          77.0406224217189
+        ],
+        "P2_P98": [
+          9.20505011146397,
+          84.48231493012402
+        ],
+        "P10_P99": [
+          13.341536678402429,
+          91.79477657478174
+        ]
+      }
+    },
+    "color_candidates": {
+      "C0": {
+        "range": [
+          3.4350592116729914,
+          111.86763978482065
+        ],
+        "gamma": 1.0
+      },
+      "C1": {
+        "range": [
+          6.646243795255867,
+          62.53582883725952
+        ],
+        "gamma": 1.0
+      },
+      "C2": {
+        "range": [
+          6.646243795255867,
+          62.53582883725952
+        ],
+        "gamma": 0.75
+      },
+      "C3": {
+        "global": [
+          5.708335404817582,
+          82.59294586944249
+        ],
+        "closeup": [
+          10.012142719321174,
+          77.0406224217189
+        ],
+        "gamma": 1.0
+      }
+    },
+    "styles": {
+      "layered": {
+        "structure": {
+          "sigma_px_540": 0.85,
+          "max_sigma_mm": 0.018,
+          "alpha": 0.3
+        },
+        "detail": {
+          "sigma_px_540": 0.85,
+          "max_sigma_mm": 0.018,
+          "alpha": 0.075
+        },
+        "head": {
+          "sigma_px_540": 1.8,
+          "max_sigma_mm": 0.026,
+          "alpha": 0.95
+        },
+        "tail": {
+          "sigma_px_540": 0.6,
+          "max_sigma_mm": 0.013,
+          "alpha": 0.95
+        }
+      },
+      "tuned_global": {
+        "structure": {
+          "sigma_px_540": 0.52,
+          "max_sigma_mm": 0.01,
+          "alpha": 0.36
+        },
+        "detail": {
+          "sigma_px_540": 0.3,
+          "max_sigma_mm": 0.007,
+          "alpha": 0.035
+        },
+        "head": {
+          "sigma_px_540": 1.05,
+          "max_sigma_mm": 0.02,
+          "alpha": 0.92
+        },
+        "tail": {
+          "sigma_px_540": 0.38,
+          "max_sigma_mm": 0.009,
+          "alpha": 0.65
+        }
+      },
+      "tuned_closeup": {
+        "structure": {
+          "sigma_px_540": 0.62,
+          "max_sigma_mm": 0.012,
+          "alpha": 0.4
+        },
+        "detail": {
+          "sigma_px_540": 0.36,
+          "max_sigma_mm": 0.007,
+          "alpha": 0.065
+        },
+        "head": {
+          "sigma_px_540": 1.2,
+          "max_sigma_mm": 0.022,
+          "alpha": 0.95
+        },
+        "tail": {
+          "sigma_px_540": 0.42,
+          "max_sigma_mm": 0.009,
+          "alpha": 0.7
+        }
+      }
+    },
+    "recommended_dynamic_display": {
+      "global_min_path_support": 0.62,
+      "closeup_min_path_support": 0.42,
+      "semantics": "fixed original slot/path display subset; full cached scientific arrays unchanged"
+    }
+  },
+  "spatial": {
+    "depth_defaults": {
+      "mode": "A",
+      "enabled": true,
+      "near": 0.1,
+      "far": 0.9,
+      "strength": 1.5,
+      "minimum_opacity": 0.12,
+      "focus": 0.5,
+      "thickness": 0.35,
+      "feather": 0.06,
+      "background_opacity": 0.12,
+      "context_opacity": 0.15,
+      "roi_feather_mm": 0.1
+    },
+    "focus_rois_mm": {
+      "global": [
+        [
+          -2.5013606071472165,
+          2.7288811206817636
+        ],
+        [
+          -4.0800172805786135,
+          1.1029713153839122
+        ],
+        [
+          7.8767293930053714,
+          13.186933708190919
+        ]
+      ],
+      "closeup": [
+        [
+          0.2926835596561432,
+          1.4758221149444581
+        ],
+        [
+          0.8393505454063416,
+          1.1365973949432373
+        ],
+        [
+          12.668238067626953,
+          13.482671546936036
+        ]
+      ]
+    },
+    "baseline_modes": {
+      "global": "R2-E",
+      "closeup": "R2-F"
+    },
+    "slider_throttle_ms": 50,
+    "camera_throttle_ms": 50
+  },
+  "viewer": {
+    "view": "global",
+    "depth_mode": "C",
+    "initial_frame": 225
+  },
+  "export": {
+    "kind": "png",
+    "resolution": [
+      1920,
+      1080
+    ],
+    "start_frame": 225,
+    "frame_count": 1,
+    "overlay": true
+  }
+}

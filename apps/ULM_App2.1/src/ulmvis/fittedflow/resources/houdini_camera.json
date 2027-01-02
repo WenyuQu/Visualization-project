@@ -1,0 +1,50 @@
+{
+  "resolution": [
+    1280,
+    720
+  ],
+  "fps": 60,
+  "duration_s": 2.0,
+  "frames": 120,
+  "pixel_samples": [
+    6,
+    6
+  ],
+  "adaptive_ray_samples": [
+    1,
+    6
+  ],
+  "variance_threshold": 0.006,
+  "geometry_scale": 1.0,
+  "display_radius_mm": 0.0095,
+  "material_unchanged": true,
+  "density_unchanged": true,
+  "static_points": 0,
+  "history_points": 0,
+  "camera_world_matrix": [
+    0.8287482199660277,
+    -0.2902329786050452,
+    -0.4784780099787073,
+    0.0,
+    0.5344364156792092,
+    0.1568553956122174,
+    0.8305264008225712,
+    0.0,
+    -0.16599429357390588,
+    -0.9440133489508388,
+    0.28510470270327326,
+    0.0,
+    -2.5,
+    -12.5,
+    10.2,
+    1.0
+  ],
+  "camera_focal_mm": 170.0,
+  "camera_aperture_mm": 73.63804444444445,
+  "old_aperture_mm": 41.4214,
+  "camera_focus": 12.0,
+  "camera_fstop": 5.6,
+  "framing": "Vertical field of view preserved; horizontal field expanded to 16:9, no stretch or crop.",
+  "sphere_representation": "Native Mantra point spheres; pscale means radius, pointscale=1.",
+  "mantra_command": "mantra"
+}
